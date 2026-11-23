@@ -79,6 +79,15 @@ class Policy:
             raise ValueError(f"release must be one of {', '.join(RELEASES)}")
         if isinstance(self.spin, bool) or not isinstance(self.spin, (int, float)) or not 0 <= self.spin <= 0.05:
             raise ValueError("spin must be a number of seconds in [0, 0.05]")
+        if self.release == "fixed" and self.spin >= self.deadline:
+            raise ValueError("with fixed release, spin must be shorter than the deadline")
+
+    @property
+    def decide_within(self) -> float:
+        """How long after admission an answer can still be decided. Under fixed release that is spin
+        before the release, so a deadline failure is held when the spin starts and leaves by the same
+        spun path as an early reject; otherwise silence and a bad proof give `unavailable` different times."""
+        return self.deadline - self.spin if self.release == "fixed" else self.deadline
 
 
 @dataclass
@@ -90,6 +99,7 @@ class _Pending:
     started: float
     due: float
     x_sha256: str
+    cutoff: float = 0.0
     timer: asyncio.TimerHandle | None = None
     checking: bool = False
 
@@ -257,12 +267,12 @@ class Endpoint:
         self.seq += 1
         now = time.monotonic()
         p = _Pending(seq=self.seq, x=x, reply=reply, cid=cid, started=now, due=now + self.policy.deadline,
-                     x_sha256=x_sha256)
+                     x_sha256=x_sha256, cutoff=now + self.policy.decide_within)
         server = self._server
         if server is None or server.is_closing():
             self._fail(p, "no_server")
             return
-        p.timer = loop.call_later(self.policy.deadline, self._expire, p.seq)
+        p.timer = loop.call_later(self.policy.decide_within, self._expire, p.seq)
         self.pending[p.seq] = p
         server.write(frame(self.wire.encode_forward(p.seq, x)))
         if server.transport.get_write_buffer_size() > SERVER_BUFFER_MAX:
@@ -276,7 +286,7 @@ class Endpoint:
 
     def _expired(self, p: _Pending) -> bool:
         # The timer can run late if the loop stalls, so the deadline is also checked directly.
-        if time.monotonic() < p.due:
+        if time.monotonic() < p.cutoff:
             return False
         if self._finish(p.seq) is not None:
             self._fail(p, "deadline")
@@ -325,7 +335,7 @@ class Endpoint:
                     return
                 try:
                     result = await asyncio.get_running_loop().run_in_executor(
-                        self._pool, self.verifier, data, p.due - time.monotonic())
+                        self._pool, self.verifier, data, p.cutoff - time.monotonic())
                     verdict, detail = result
                     if not isinstance(verdict, Verdict) or not isinstance(detail, str):
                         raise TypeError("verifier must return (Verdict, str)")

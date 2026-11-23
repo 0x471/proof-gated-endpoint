@@ -1064,6 +1064,38 @@ def test_fixed_release_with_spin_never_releases_early(tiny_bundle):
     asyncio.run(go())
 
 
+def test_fixed_release_spins_for_a_silent_server_too(tiny_bundle):
+    # Found by review, 23 Nov: a deadline used to be decided at the release time itself and left
+    # without the spin, so silence and a bad proof gave the same `unavailable` different times.
+    async def go():
+        endpoint, records, outputs, raw = _direct_endpoint(tiny_bundle, _accept, deadline=0.3, release="fixed", spin=0.02)
+        loop = asyncio.get_running_loop()
+        expiries, real = [], loop.call_later
+
+        def spy(delay, cb, *args, **kw):
+            if getattr(cb, "__name__", "") == "_expire":
+                expiries.append(delay)
+            return real(delay, cb, *args, **kw)
+        loop.call_later = spy
+        sent, due = {}, {}
+        for cid in (1, 2):
+            due[cid] = time.monotonic() + 0.3
+            endpoint.submit(cid, [TINY_X], lambda m: sent.setdefault(endpoint.wire.parse_reply(m)["id"], time.monotonic()))
+        endpoint.on_answer(2, outputs, b"\x00")  # 1 stays silent, 2 fails at once
+        await asyncio.sleep(0.45)
+        assert expiries == [pytest.approx(0.28)] * 2
+        assert [r["result"] for r in records if r.get("result") in ("deadline", "reject")] == ["deadline", "reject"]
+        late = {cid: sent[cid] - due[cid] for cid in (1, 2)}
+        assert all(-0.001 < v < 0.003 for v in late.values()), late
+    asyncio.run(go())
+
+
+def test_fixed_release_refuses_a_spin_as_long_as_the_deadline():
+    with pytest.raises(ValueError):
+        Policy(release="fixed", deadline=0.01, spin=0.01)
+    Policy(release="arrival", deadline=0.01, spin=0.01)
+
+
 @pytest.mark.parametrize("spin", [-0.001, 0.051, True])
 def test_bad_spin_is_refused(spin):
     with pytest.raises(ValueError):
