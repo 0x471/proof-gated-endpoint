@@ -139,6 +139,18 @@ fn sync_dir(dir: &Path) -> std::io::Result<()> {
     File::open(dir)?.sync_all()
 }
 
+/// A crash between install's two renames leaves no STORE/active but the previous files as
+/// STORE/old, which still match STORE/state: put them back, so the store is consistent again and
+/// the interrupted update can be applied again (found in review, 23 Nov).
+fn recover(store: &Path) -> std::io::Result<()> {
+    let (active, old) = (store.join("active"), store.join("old"));
+    if !active.exists() && old.is_dir() {
+        fs::rename(&old, &active)?;
+        sync_dir(store)?;
+    }
+    Ok(())
+}
+
 /// Copies the update into STORE/next, swaps it in as STORE/active, then writes STORE/state.
 /// A crash before the state is written leaves active and state disagreeing, and the endpoint
 /// then refuses to start until the update is applied again.
@@ -204,6 +216,7 @@ pub fn apply(args: &[String]) -> ExitCode {
             (Path::new(&v[0]), Path::new(&v[1]), &v[2], Path::new(&v[3]));
         let root = root_key(root)?;
         let _lock = lock(store, true)?;
+        recover(store).map_err(|e| format!("recover: {e}"))?;
         let current = state(store)?;
         let files = Files::read(dir)?;
         if let Some(s) = &current {
@@ -259,4 +272,26 @@ pub fn load(store: &Path, root: &Path, device: &str) -> Result<Active, String> {
         proof_bytes,
         lock,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recover_puts_back_the_files_a_crash_left_as_old() {
+        let store = std::env::temp_dir().join(format!("pge-recover-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&store);
+        fs::create_dir_all(store.join("old")).unwrap();
+        fs::write(store.join("old/manifest"), b"m1").unwrap();
+        fs::create_dir(store.join("next")).unwrap();
+        recover(&store).unwrap();
+        assert_eq!(fs::read(store.join("active/manifest")).unwrap(), b"m1");
+        assert!(!store.join("old").exists());
+        // With an active directory present, nothing moves.
+        fs::create_dir(store.join("old")).unwrap();
+        recover(&store).unwrap();
+        assert!(store.join("old").exists());
+        fs::remove_dir_all(&store).unwrap();
+    }
 }

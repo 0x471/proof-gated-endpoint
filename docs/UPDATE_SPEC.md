@@ -71,7 +71,7 @@ digest <sha256 of the applied manifest>
 | policy values in range (the same limits as the command-line flags) | `policy` |
 | every file's hash equals the manifest | `bundle` |
 
-4. **Install.** It copies the update into `STORE/next`, syncs it, swaps it in as `STORE/active`, then writes `STORE/state` the same way. The state is written last, so a crash in between leaves the two disagreeing; the endpoint then refuses to start, and applying the same update again finishes it (step 2's exception).
+4. **Install.** It copies the update into `STORE/next`, syncs it, swaps it in as `STORE/active`, then writes `STORE/state` the same way. The swap is two renames (`active` to `old`, then `next` to `active`); a crash between them leaves no `active`, and the installer first moves `old` back, under its lock, before anything else (added 23 Nov after a review found that case unrecoverable). The state is written last, so a crash in between leaves the two disagreeing; the endpoint then refuses to start, and applying the same update again finishes it (step 2's exception).
 
 An installed update is not yet in use: **installed** (on disk), **validated** (the start-up check passes) and **active** (a running endpoint loaded it) are separate. Because of the lock, installing means the endpoint is stopped; it takes effect when the endpoint is started again.
 

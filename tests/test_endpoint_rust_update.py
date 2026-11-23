@@ -331,6 +331,21 @@ def test_an_edited_state_does_not_let_an_older_update_in(rust_bin, env):  # noqa
     assert apply(rust_bin, env, update(env, "u2", 2)) == (1, "refused state")
 
 
+def test_a_crash_between_the_two_renames_can_be_finished(rust_bin, env):  # noqa: F811
+    # Found by review, 23 Nov: active moved to old, next not yet moved to active.
+    assert apply(rust_bin, env, update(env, "u1", 1)) == (0, "applied 1")
+    u2 = update(env, "u2", 2)
+    (env["store"] / "active").rename(env["store"] / "old")
+    shutil.copytree(u2, env["store"] / "next")
+    assert start_fails(rust_bin, env)[0] == 2
+    assert apply(rust_bin, env, u2) == (0, "applied 2")
+    assert not (env["store"] / "old").exists() and not (env["store"] / "next").exists()
+    proc = serving(rust_bin, env)
+    assert proc is not None
+    proc.terminate()
+    proc.wait()
+
+
 def test_an_interrupted_install_can_be_finished(rust_bin, env):  # noqa: F811
     assert apply(rust_bin, env, update(env, "u1", 1)) == (0, "applied 1")
     u2 = update(env, "u2", 2)
