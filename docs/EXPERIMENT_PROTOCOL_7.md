@@ -77,7 +77,7 @@ CPU_SAMPLE=1 OUT=runs/p12_check device/flashprove_scenario.sh p12_check fixed 3 
                                           # before and after and cpu_sample true, and p12_check.cpu.log
                                           # endpoint lines
 device/flashprove_protocols.sh 12         # OUT=runs/p12_<time>
-python3 observer/protocol12.py runs/p12_<time>
+python3 observer/protocol12.py runs/p12_<time> --gate runs/fp_gate_<time>
 ```
 
 ## Notes before the first run
@@ -102,3 +102,10 @@ python3 observer/protocol12.py runs/p12_<time>
     - Why: the primary fits a threshold on one code block and tests it on the other, and the code blocks are arms 1 and 6 of the boot. In protocol 11's logs the two code blocks' median reply times differed by about as much as the effect itself (checked 23 Nov; figures in the lab notebook, not here).
   - **The first reading is reworded.** "Pinning removed the detected client-side effect" becomes "the client-side effect was not detected under pinning at 512 bits". Two separate tests don't show that the conditions differ; only analysis 3 compares them, on the endpoint's clock.
   - Not changed: the arms, the bits, the primary statistics and the decision thresholds.
+- **23 Nov, later, still before any protocol 12 data: a second external review (the same model, at `ec821e9`).**
+  - **The idle check now covers the whole arm.** A one-minute load average taken only before and after an arm misses a job that starts after the first reading and ends a few minutes before the second. The runner now logs the laptop's one-minute load average every ten seconds during each arm (`OUT/NAME.laptop_load.log`). `protocol12.py` refuses a verdict if an arm has fewer than 150 samples, if any sample is above 8, or if more than 5 % of its samples are above 5. A build or a prover job pushes the load far above 8. This replaces the before-and-after threshold set earlier today; the before-and-after snapshots are still required.
+  - **The gate check is required.** `--gate DIR` is now mandatory, so a verdict needs the gate's manifests from the same boot.
+  - **Changed files the run uses:** `device/flashprove_protocols.sh` (the load log, and its header now names this file). The run uses the commit that adds this note or a later one that changes no file the run uses.
+  - **Two limits, recorded now and not fixed in the pinned binary:**
+    - With `--release-cpu`, each checker thread is created by the event loop on CPU 0 and moves itself to CPUs 1-3 when it starts. Creating the thread is a short burst of work on the release CPU at a time the server sets (its answer's arrival). This is one more reason pinning is not isolation.
+    - A reply whose check is still running at its deadline is released by a different path from one decided early: the loop wakes up to a millisecond late and does not spin (found on 23 Nov in earlier logs; see `docs/ATTACKS.md`). In protocol 12 every answer is valid and is checked well before its deadline, so no analysed release takes that path. Any reply that isn't `ok` is listed by `protocol12.py`.
