@@ -31,7 +31,8 @@ Bits use `random.Random(seed)` and one `choice('01')` per bit; a second block co
   - all six arms come from one boot (the boot id before and after each arm);
   - they come from one commit and one endpoint binary;
   - `release_cpu` is `0` in exactly the P arms;
-  - CPU sampling was on.
+  - CPU sampling was on;
+  - and the checks added on 23 Nov (see the notes).
 - A failed arm is repeated in full with the same bits (`ARMS=name`; the earlier attempt is kept), never patched, and every repeat is reported.
 - No block is dropped for outliers.
 
@@ -40,7 +41,7 @@ Bits use `random.Random(seed)` and one `choice('01')` per bit; a second block co
 2. **P, primary.** The same on `p12_SP1` + `p12_SP2`, control `p12_HP`.
 3. **The defence's effect, tested directly.** Release lateness on the endpoint's clock (sent minus target): the median for 1 bits minus the median for 0 bits in U and in P, and U minus P.
    - The intervals are 99 percent bootstrap intervals (10000 resamples within each block and bit).
-   - **Reduced** only if the U-minus-P interval lies above zero, **increased** if below; otherwise no difference shown.
+   - **Reduced** only if d(U)'s interval and the interval of |d(U)| - |d(P)| both lie above zero, **increased** if the latter lies below zero; otherwise no difference shown (amended 23 Nov from a signed U-minus-P reading, see the notes).
    - The honest arms' differences are reported with permutation p values.
 4. **Secondaries.** They explain, never decide, and are all reported:
    - the client mean difference, as printed by `jitter_test.py`;
@@ -58,7 +59,7 @@ Bits use `random.Random(seed)` and one `choice('01')` per bit; a second block co
 - otherwise **inconclusive**.
 
 **Readings fixed in advance.**
-- **U shown, P not detected, analysis 3 reduced:** pinning removed the detected client-side effect at 512 bits and cut the endpoint's shift by the measured amount, on this boot and device.
+- **U shown, P not detected, analysis 3 reduced:** the client-side effect was not detected under pinning at 512 bits, and pinning cut the endpoint's shift by the measured amount, on this boot and device (amended 23 Nov, see the notes).
 - **U not detected:** protocol 11's client-side result didn't replicate with an idle laptop. The endpoint's shift is still reported, and P can't be read as a defence.
 - **P still shown:** sharing a CPU isn't the whole cause. Pinning doesn't isolate CPU 0 from the kernel, caches, interrupts or the governor, so this wouldn't rule out isolation as a defence.
 - **Any other combination** is reported as measured, with no further claim.
@@ -81,4 +82,23 @@ python3 observer/protocol12.py runs/p12_<time>
 
 ## Notes before the first run
 
-- None yet.
+- **23 Nov, before any protocol 12 data: changes after an external review of the code (Claude Mythos 5.2, at `1ed237c`).** Each was checked against the code, and the data checks against protocol 11's logs, before any change.
+  - **Analysis 3's reading is now about size, not sign.** The registered U-minus-P statistic is still printed. But a shift that reverses sign under pinning, and grows, would have read as "reduced". Now **reduced** needs d(U)'s interval above zero and the interval of |d(U)| - |d(P)| above zero; **increased** needs that interval below zero. d(P)'s sign is reported on its own.
+  - **The bootstrap interval leaves out the same number of resamples at each end.** Before, it left out one fewer below than above.
+  - **The decision rule uses the exact null p**, not the four-decimal value that `jitter_test.py` prints. Before, a p just under 0.01 could print as 0.0100 and fail "< 0.01".
+  - **`protocol12.py` now checks the run against this registration and refuses a verdict if any check fails:**
+    - the arms' settings (release, N, deadline, spin, pending, confinement, period);
+    - the endpoint and `cp_verify` hashes above;
+    - at least 15 minutes from boot to the first arm;
+    - the arms' order;
+    - the bits, recomputed from seeds 121 and 122;
+    - the laptop's one-minute load average, at most 5 before and after every arm (2.4-2.7 on 23 Nov with only an editor session running);
+    - the CPU samples themselves, not just the flag. They need at least 20 per arm. In P arms no `cp_verify` may run on CPU 0, and one endpoint thread must be on CPU 0 alone. In U arms every list must be 0-3.
+    - With `--gate DIR`, that the gate ran on the same boot.
+  - **Also printed now:** replies that weren't `ok`, by id and bit; the server's "ms late" lines per arm (protocol 11's S2 had five).
+  - **Two secondaries are added, and like the others they never decide:**
+    - the held-out decoder on block-median-centred times;
+    - the mean of the per-block median differences.
+    - Why: the primary fits a threshold on one code block and tests it on the other, and the code blocks are arms 1 and 6 of the boot. In protocol 11's logs the two code blocks' median reply times differed by about as much as the effect itself (checked 23 Nov; figures in the lab notebook, not here).
+  - **The first reading is reworded.** "Pinning removed the detected client-side effect" becomes "the client-side effect was not detected under pinning at 512 bits". Two separate tests don't show that the conditions differ; only analysis 3 compares them, on the endpoint's clock.
+  - Not changed: the arms, the bits, the primary statistics and the decision thresholds.
