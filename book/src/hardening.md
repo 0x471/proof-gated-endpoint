@@ -52,9 +52,9 @@ The firewall is built into the kernel; the endpoint refuses to start without its
 - No IPv6, sound, USB, raw packet sockets, io_uring, hypervisor or 32-bit programs. The radio chip is also switched off in the boot settings.
 - Freed memory is wiped, and the kernel checks its own memory lists.
 - The kernel's own protections against speculative-execution attacks are on. The pinned kernel left them off by default, and every image before 3 Nov ran that way. Two of them, against Spectre v2 and v4, need help from the boot firmware, which the Pi 4 doesn't have; even stock Pi OS reports them open.
-- The root file system is checked block by block with [dm-verity](glossary.md). A changed program stops the boot. Without secure boot, though, someone who can rewrite the card can also rewrite the hash it is checked against.
+- The root file system is checked block by block with [dm-verity](glossary.md). A changed block can't be read: a changed program needed at boot stops the boot (one flipped bit in BusyBox did, on the Pi), while a change elsewhere shows only when that block is read. Without secure boot, though, someone who can rewrite the card can also rewrite the hash it is checked against.
 - Memory-backed folders have size limits and can't run programs.
-- The endpoint refuses to start unless every kernel setting reads back as written.
+- The endpoint refuses to start unless every kernel setting in its two settings files reads back as written. A settings file that can't be read at all is not caught (found in review, 23 Nov; the frozen image keeps this).
 
 The 3 Nov night image, with everything above, booted on the Pi with its start-up checks passing and only port 8700 answering. With one bit of a program changed on the card, the Pi didn't come up; [Measurements](results.md#does-the-root-check-stop-a-changed-card-3-nov-night) has the test. [Measurements](results.md#attack-surface) separates these observations from properties checked only during the build.
 
