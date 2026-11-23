@@ -2,7 +2,7 @@
 the load leak with and without
 --release-cpu, one boot, six blocks.
 
-Usage: python observer/protocol12.py runs/p12_<time> [--gate runs/fp_gate_<time>] [--heldout 10000]
+Usage: python observer/protocol12.py runs/p12_<time> --gate runs/fp_gate_<time> [--heldout 10000]
        [--perms 20000] [--boot 10000]
 
 Arms: p12_SU1 p12_SP1 p12_HP p12_HU p12_SP2 p12_SU2 (S straddle code, H honest with sham labels, U unpinned,
@@ -25,7 +25,8 @@ last request carries none.
    Added secondaries: the decoder on block-median-centred times, and the mean of per-block median differences.
 Refuses to give verdicts unless all six manifests are ok, from one boot, one commit and one binary, in the
 registered order and settings, with the pinned binaries, at least 15 minutes after boot, bits re-derived from
-the registered seeds, the laptop idle (1-minute load average at most 5 before and after every arm), and CPU
+the registered seeds, the laptop idle (its 1-minute load average, logged every 10 s during every arm, never
+above 8 and above 5 in at most 5 % of an arm's samples), the gate on the same boot, and CPU
 samples that show the pinning: in P arms no cp_verify on CPU 0 and an endpoint thread on CPU 0 alone; in U arms
 CPUs 0-3 everywhere.
 """
@@ -55,7 +56,9 @@ SEEDS = {"p12_SU1": (121, 0), "p12_SP1": (122, 0), "p12_HP": (122, 0), "p12_HU":
          "p12_SP2": (122, 256), "p12_SU2": (121, 256)}
 ENDPOINT_SHA = "fd63c803"
 CP_VERIFY_SHA = "25c4a614"
-MAX_LOAD = 5.0  # the 1-minute load average; 2.4-2.7 on 23 Nov with only this session running
+# The laptop's 1-minute load average during an arm: 2.4-3.3 on 23 Nov with only this session running; a
+# build or a prover job takes it far above 8.
+MAX_LOAD, BUSY_LOAD, BUSY_SHARE, MIN_LOAD_SAMPLES = 8.0, 5.0, 0.05, 150
 MIN_CPU_LINES, MIN_CP_VERIFY_LINES = 20, 5  # samples a minute apart; an arm is about 30 minutes
 
 
@@ -70,7 +73,8 @@ def load(out: Path, arm: str) -> dict:
     if sorted(traces) != list(range(len(rows))):
         raise ValueError(f"{arm}: endpoint traces don't cover requests 0..{len(rows) - 1}")
     side = {k: (out / f"{arm}.{ext}").read_text() if (out / f"{arm}.{ext}").exists() else None
-            for k, ext in (("cpu", "cpu.log"), ("laptop", "laptop.txt"), ("server", "server.log"))}
+            for k, ext in (("cpu", "cpu.log"), ("laptop", "laptop.txt"), ("server", "server.log"),
+                           ("laptop_load", "laptop_load.log"))}
     return {"rows": rows, "records": records, "bits": bits, "manifest": manifest, "traces": traces, **side}
 
 
@@ -111,6 +115,19 @@ def cpu_problems(name: str, log: str | None) -> list[str]:
     if any(s != {0, 1, 2, 3} for s in cp + ep):
         return [f"{name}: an unpinned arm has a CPU list other than 0-3"]
     return []
+
+
+def load_samples(text: str | None) -> list[float]:
+    """The 1-minute load averages logged during an arm ("unix_time load1 load5 load15" per line)."""
+    out = []
+    for line in (text or "").splitlines():
+        f = line.split()
+        if len(f) == 4:
+            try:
+                out.append(float(f[1]))
+            except ValueError:
+                pass
+    return out
 
 
 def laptop_loads(text: str | None) -> list[float]:
@@ -155,11 +172,16 @@ def validity(arms: dict[str, dict]) -> list[str]:
         if a["bits"] != registered_bits(SEEDS[name][0], 256, SEEDS[name][1]):
             problems.append(f"{name}: bits differ from the registered seed")
         problems += cpu_problems(name, a.get("cpu"))
-        loads = laptop_loads(a.get("laptop"))
-        if len(loads) != 2:
+        if len(laptop_loads(a.get("laptop"))) != 2:
             problems.append(f"{name}: laptop snapshot missing before or after")
+        loads = load_samples(a.get("laptop_load"))
+        if len(loads) < MIN_LOAD_SAMPLES:
+            problems.append(f"{name}: only {len(loads)} laptop load samples during the arm")
         elif max(loads) > MAX_LOAD:
-            problems.append(f"{name}: laptop load average {max(loads):.2f} above {MAX_LOAD}")
+            problems.append(f"{name}: laptop load average reached {max(loads):.2f} during the arm, above {MAX_LOAD}")
+        elif sum(x > BUSY_LOAD for x in loads) > BUSY_SHARE * len(loads):
+            problems.append(f"{name}: laptop load average above {BUSY_LOAD} in more than "
+                            f"{BUSY_SHARE:.0%} of the arm's samples")
     up = [l.split()[1] for l in arms[ARMS[0]]["manifest"].get("pi_before", []) if l.startswith("uptime_s ")]
     if not up or float(up[0]) < 900:
         problems.append(f"{ARMS[0]}: started less than 15 minutes after boot")
@@ -307,20 +329,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--heldout", type=int, default=10000)
     ap.add_argument("--perms", type=int, default=20000)
     ap.add_argument("--boot", type=int, default=10000)
-    ap.add_argument("--gate", help="the gate's run folder, to check it ran on the same boot")
+    ap.add_argument("--gate", required=True, help="the gate's run folder, to check it ran on the same boot")
     a = ap.parse_args(argv)
     out = Path(a.out)
     arms = {name: load(out, name) for name in ARMS}
     problems = validity(arms)
-    if a.gate:
-        gate_boots = set()
-        for mf in Path(a.gate).glob("*.manifest.json"):
-            m = json.loads(mf.read_text())
-            gate_boots |= {l.split()[1] for l in m.get("pi_before", []) if l.startswith("boot_id ")}
-        if gate_boots != {arms[ARMS[0]].get("boot")}:
-            problems.append("the gate did not run on this boot")
-    else:
-        print("note: --gate not given, so the gate's boot was not checked")
+    gate_boots = set()
+    for mf in Path(a.gate).glob("*.manifest.json"):
+        m = json.loads(mf.read_text())
+        gate_boots |= {l.split()[1] for l in m.get("pi_before", []) if l.startswith("boot_id ")}
+    if gate_boots != {arms[ARMS[0]].get("boot")}:
+        problems.append("the gate did not run on this boot")
     print("validity:", "ok" if not problems else "; ".join(problems))
     if problems:
         return 2

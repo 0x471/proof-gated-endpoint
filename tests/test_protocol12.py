@@ -37,6 +37,12 @@ def cpu_log(name, samples=30):
     return "\n".join(lines) + "\n"
 
 
+def load_log(values=None, n=180):
+    values = values or [2.5 + 0.3 * ((k * 7) % 5) / 4 for k in range(n)]
+    return "".join(f"{1764000000 + 10 * k}  {v:.2f} 2.40 2.30\n" for k, v in enumerate(values))
+
+
+LOAD = load_log()
 LAPTOP = ("before 2026-11-25T09:00:00Z 9:00  up 1 day, 8 users, load averages: 2.36 2.55 2.70\n"
           "after 2026-11-25T09:30:00Z 9:30  up 1 day, 8 users, load averages: 2.10 2.40 2.60\n")
 
@@ -59,7 +65,7 @@ def arms(**over):
     for name in p12.ARMS:
         o = dict(over.get(name, {}))
         out[name] = {"manifest": manifest(name, **o.pop("manifest", {})), "bits": bits_of(name),
-                     "cpu": cpu_log(name), "laptop": LAPTOP, **o}
+                     "cpu": cpu_log(name), "laptop": LAPTOP, "laptop_load": LOAD, **o}
     return out
 
 
@@ -149,10 +155,19 @@ def test_cpu_samples_ignore_a_line_left_empty_by_an_exiting_process():
     assert p12.cpu_problems("p12_SP1", log) == []
 
 
-@pytest.mark.parametrize("laptop", [None, LAPTOP.splitlines()[0] + "\n",
-                                    LAPTOP.replace("load averages: 2.10", "load averages: 7.80")])
-def test_validity_refuses_a_busy_or_unrecorded_laptop(laptop):
+@pytest.mark.parametrize("laptop", [None, LAPTOP.splitlines()[0] + "\n"])
+def test_validity_refuses_an_unrecorded_laptop_snapshot(laptop):
     assert p12.validity(arms(p12_HU={"laptop": laptop}))
+
+
+@pytest.mark.parametrize("load, ok", [
+    (load_log(), True),
+    (load_log([2.5] * 170 + [6.0] * 8), True),            # above 5 in 8 of 178 samples: under 5 %
+    (load_log([2.5] * 170 + [6.0] * 10), False),          # 10 of 180: over 5 %
+    (load_log([2.5] * 179 + [8.5]), False),               # one sample above 8: a job ran during the arm
+    (load_log(n=100), False), (None, False), ("garbage\n", False)])
+def test_validity_reads_the_laptop_load_during_each_arm(load, ok):
+    assert (p12.validity(arms(p12_SP2={"laptop_load": load})) == []) is ok
 
 
 def test_heldout_returns_the_exact_p_and_prints_jitter_tests_lines(tmp_path):
@@ -226,12 +241,21 @@ def write_run(out, leak_u_ns):
         (out / f"{name}.manifest.json").write_text(json.dumps(manifest(name)))
         (out / f"{name}.cpu.log").write_text(cpu_log(name))
         (out / f"{name}.laptop.txt").write_text(LAPTOP)
+        (out / f"{name}.laptop_load.log").write_text(LOAD)
         (out / f"{name}.server.log").write_text("")
+
+
+def gate_dir(tmp_path, boot="b"):
+    gate = tmp_path / "gate"
+    gate.mkdir(exist_ok=True)
+    (gate / "fp_gate_cpu.manifest.json").write_text(json.dumps({"pi_before": [f"boot_id {boot}"]}))
+    return str(gate)
 
 
 def test_main_reads_a_planted_u_leak_and_its_removal(tmp_path, capsys):
     write_run(tmp_path, 300_000)
-    assert p12.main([str(tmp_path), "--heldout", "199", "--perms", "199", "--boot", "200"]) == 0
+    argv = [str(tmp_path), "--gate", gate_dir(tmp_path), "--heldout", "199", "--perms", "199", "--boot", "200"]
+    assert p12.main(argv) == 0
     text = capsys.readouterr().out
     assert "validity: ok" in text
     assert "Registered readings: U leak shown; P not detected; effect reduced" in text
@@ -241,8 +265,15 @@ def test_main_reads_a_planted_u_leak_and_its_removal(tmp_path, capsys):
 def test_main_refuses_to_read_an_invalid_run(tmp_path, capsys):
     write_run(tmp_path, 300_000)
     (tmp_path / "p12_SP1.cpu.log").write_text("")
-    assert p12.main([str(tmp_path), "--heldout", "19", "--perms", "19", "--boot", "20"]) == 2
+    assert p12.main([str(tmp_path), "--gate", gate_dir(tmp_path), "--heldout", "19", "--perms", "19",
+                     "--boot", "20"]) == 2
     assert "p12_SP1: no CPU samples" in capsys.readouterr().out
+
+
+def test_main_needs_the_gate(tmp_path):
+    write_run(tmp_path, 0)
+    with pytest.raises(SystemExit):
+        p12.main([str(tmp_path), "--heldout", "19", "--perms", "19", "--boot", "20"])
 
 
 @pytest.mark.parametrize("boot, code", [("b", 0), ("other", 2)])
