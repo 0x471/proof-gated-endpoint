@@ -4,6 +4,7 @@
 > - Physical separation, secure boot, rollback-resistant storage, on-device update delivery and a hash-chained log are unfinished.
 > - Timing capacity, packet signals and the latency trade-off remain unresolved. Load and several-client tests are limited.
 > - The results assume a sound proof system, one approved model and no route around the endpoint.
+> - The FlashProve results come from the stock card: an unconfined endpoint process, a checker under seccomp only, one stored proof replayed, and a laptop that wasn't idle.
 
 ## Not built yet
 
@@ -18,22 +19,24 @@
 | A maintained kernel | The image uses the Raspberry Pi kernel that Buildroot pins, 6.6.28 from April 2024, so later stable fixes are missing. One of them turns the kernel's speculative-execution protections back on by default; the image sets that option itself (from 3 Nov). Spectre v2 and v4 stay open on the Pi 4 whatever the kernel, because its boot firmware offers no call to mitigate them. A real device needs a current kernel and a way to update it. |
 | Noticing a dead server connection | After the cable to the laptop was pulled mid-run and later restored (4 Nov), the endpoint never redialled the test server until the Pi was restarted. Its old connection was left half open: there was nothing to send, and it used no keepalive. Reproduced in a VM and fixed in the software the same day with TCP keepalive ([K56](attacks.md#delivery-whether-when-and-how-often-an-answer-arrives)); the fixed endpoint isn't on a Pi image yet. |
 | On-device update delivery | With no login, updates require a new image or offline access to the card. The card's stored state enforces the same replay and rollback rules offline. |
+| FlashProve on the hardened image | Its runs used the stock card and the dynamic build: the endpoint process isn't confined, the checker has seccomp but no Landlock (the stock kernel lacks it), and the model and pins come from command-line flags, not a signed update. |
+| The 23 Nov fixes on the Pi | The failure-cause timing fix (K58) and the verifier's process-group kill (K60) are tested in software and in a Linux VM, not yet on the Pi; protocol 12 uses the binary pinned before them. |
 
 The [failure cap](side-channels/failures.md#what-a-cap-can-do) reduces leakage at a cost in availability. Its bound covers failure patterns only, per boot: restarting resets the in-memory count. Timing needs separate accounting.
 
 ## Not settled by measurement
 
 - A capacity bound for arbitrary hiding methods and observers. Planted-bit rates and one binned information statistic are insufficient. Testing the estimator against known synthetic channels does not provide such a bound. Measurements alone can't give one: [what the timing data can rule out](results.md#what-the-timing-data-can-rule-out-3-nov-analysis-of-earlier-runs) shows how slowly that limit falls with more answers.
-- Load and several clients. One overlapping check per release was not detected; two three-client runs were inconclusive, the second with six times the answers. Stacked checks and flooding remain untested.
+- Load and several clients. With EZKL, one overlapping check per release was not detected; with FlashProve, a check started near a release delayed it enough for a client to read (protocol 11). Two three-client runs were inconclusive, the second with six times the answers. Stacked checks and flooding remain untested.
 - Queue pressure. Under fixed release, with halt off, a state-machine test shows that server choices do not determine which requests are refused for a full queue (logged `busy`, sent as `unavailable`). Arrival order remains open. The event loop's own delays under load remain an unresolved part of that channel.
-- The budget trade-off. Fixed release used 4 s. Honest use of that budget is measured for one and three clients; leakage under other budgets is not.
+- The budget trade-off. Fixed release used 4 s with EZKL and a ten-second deadline with FlashProve. Honest use of that budget is measured for one and three clients; leakage under other budgets is not.
 - The timing trace's cause. Candidates include waking from idle and processor-speed changes under load. The image defaults to the lowest processor speed, which may explain its result; this has not been isolated.
 
 The redesigned spin still needs more data to settle the trace. The three-client runs don't settle it either. Read the [spin verdict](results.md#what-fixed-release-leaves) and [load results](results.md#load-and-several-clients-on-the-hardened-image-2-nov-protocols-4-and-5) with their conditions.
 
 ## What must be trusted
 
-Every server-to-outside path must cross the endpoint. The shared cable does not enforce that physically. We use one pinned model and circuit, with binding specific to EZKL 23.0.5.
+Every server-to-outside path must cross the endpoint. The shared cable does not enforce that physically. We use one pinned model per backend: EZKL 23.0.5's toy circuit, and FlashProve's small synthetic model with one stored proof for one prompt (binding in `docs/FLASHPROVE_BINDING.md`).
 
 The proof must leave the server no choice about the output. Our test model is deterministic, so it does. Real language models sample their output, may run with small numeric differences on GPUs, and may be checked with tolerances. Where the proof accepts several outputs and the server can pick among them, the content itself can carry data. Removing that choice needs fixed arithmetic, randomness the server can't choose, fixed settings and a proven stopping rule; the alternative is to bound the information left. Our results on timing, order and failures describe what remains after that. See [Choosing among valid answers](side-channels/answer-choice.md).
 

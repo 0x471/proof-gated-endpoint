@@ -15,7 +15,7 @@
 | Packets | fresh connections prevent direct header choice | indirect effects not measured |
 | Order | admitted replies written in admission order | cross-connection observations tested only briefly |
 | Queue | no server choice in fixed-release state model with halt off | timing under load remains partly tested |
-| Timing | simple code stopped; finer tests mixed | no bound on all timing attacks |
+| Timing | simple decoder stopped; a trained decoder read a trace without spin; finer tests mixed | no bound on all timing attacks |
 | Failures | optional cap | counted bound on admitted reply statuses, per boot |
 | Logs | fixed words, but other fields remain | count, timing and input hashes need separate treatment |
 | A model hiding messages itself | out of scope | approved content may already contain secrets |
@@ -37,7 +37,7 @@ For the failure channel the bound is counted exactly, so it can be turned into a
 
 For a client that waits for each reply before asking again, fixed release requires at least 4 s per admitted reply. Concurrent requests can change the total rate. We have no single measured time-to-key across loads, clients and channels.
 
-The cap limits bits **per reply**, not in total. At a lab's traffic, even the tightest setting here would allow a key's worth of bits within seconds, if an attacker could reach the bound. So a cap alone is not a budget: a real one has to count over time, such as a limit on failures per hour or per day. The model's assumptions are on [Measurements](../results.md#from-a-per-reply-bound-to-time-a-model-3-nov).
+The cap limits bits **per reply**, not in total. At a lab's traffic, even the tightest setting here would allow a key's worth of bits within seconds, if an attacker could reach the bound. So a cap alone is not a budget. A limit on failures per hour or per day bounds the rate over that period, not the total; only a budget that never refills, or a halt, bounds the total, and both cost honest service. The model's assumptions are on [Measurements](../results.md#from-a-per-reply-bound-to-time-a-model-3-nov).
 
 Timing has no guaranteed limit. The [timing page](timing.md#why-measurements-cannot-prove-timing-is-safe) shows what our data can and cannot rule out.
 
@@ -51,7 +51,7 @@ Petrie, Muhlhauser and Drotos propose a gate that budgets unexplained informatio
 
 | Setting | Less leakage | Cost |
 |---|---|---|
-| Fixed release instead of arrival order | removes queue choice in the state model with halt off; targets do not follow server timing | every admitted reply waits the full budget |
+| Fixed release instead of arrival order | removes queue choice in the state model with halt off; targets don't follow the answer's timing (admission still can) | every admitted reply waits the full budget |
 | A longer budget | fewer honest answers miss the deadline | more delay |
 | Spin before release | may reduce dependence on prior processor activity; measured verdicts remain qualified | processor time; no latest-send promise |
 | A tighter cap | fewer bits through failures | more answers lost during an attack |
@@ -68,5 +68,5 @@ Random spot checks can detect violations probabilistically, under the protocol's
 - Whether packet details on the wire change with the server's behaviour.
 - How much room real language models leave for choosing among valid answers, and how a gate would supply the randomness.
 - Whether a restart should start the cap in a cooldown.
-- How to count failures over time (per hour or per day) instead of per window, so the total, not only the rate, is bounded.
+- How to count failures over a lifetime instead of per window, so the total is bounded, and what that costs honest service.
 - Whether to prefer cooldowns that resume service or a halt that stops successful replies until restart.

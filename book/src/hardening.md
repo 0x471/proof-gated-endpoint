@@ -2,10 +2,12 @@
 
 > **In short**
 > - Each layer limits what an attacker can send, change or reach.
-> - Review found six bugs. All were fixed, with tests that fail on the old code.
+> - Reviews found twelve bugs: eight in the release path and the checker, four in the update installer. All were fixed, with tests that fail on the old code.
 > - The checker still trusts the proof system's verdict. Physical protection and secure boot remain outside the demonstrated result.
 
 ## The layers
+
+The layers describe the EZKL build on the v1 image. The FlashProve runs used the stock card and the dynamic build: the endpoint process confines only its checkers, the checker gets seccomp and, where the kernel has it, Landlock, and the model and pins come from command-line flags, not a signed update.
 
 ### 1. Change the answer or model
 
@@ -72,7 +74,7 @@ The [catalogue](attacks.md) gives each scenario's result and evidence, or says t
 
 ## Bugs found by review
 
-Independent reviews of the code (run with AI tools) found six real bugs. Five affected answers held until their release turn.
+Independent reviews of the code (run with AI tools) found eight real bugs in the release path and the checker, listed here, and four in the update installer (K45-K48). Five of the first six affected answers held until their release turn.
 
 | Bug | Fix or evidence |
 |---|---|
@@ -82,6 +84,8 @@ Independent reviews of the code (run with AI tools) found six real bugs. Five af
 | Spin let a later answer overtake an earlier one near its deadline, restoring a choice of error order | One ordered queue; only the next answer spins |
 | A disconnect or halt chained busy-waits for many answers, stalling the loop for tens of milliseconds | Schedule the pump; at most one spin per run |
 | Unexpected answers wrote unlimited logs, filling the image's RAM log, hiding later events or exhausting memory | Bound those records by issued questions |
+| Under fixed release, a check that ran out of time was decided after the release time and sent without the spin, so it left later than a rejected answer (23 Nov, K58) | Decide every answer `spin` before its release |
+| A taken-over external verifier's child could outlive a check that ended normally (23 Nov, K60) | Kill the verifier's process group after every check; refuse its signals to other processes |
 
 Each fix has a test that fails on the old code. Evidence is in the [client/device rows](attacks.md#the-client-side-and-the-device-itself) and [log row](attacks.md#the-devices-own-outputs).
 

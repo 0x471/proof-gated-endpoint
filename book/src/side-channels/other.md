@@ -3,7 +3,7 @@
 > **In short**
 > - Fixed application replies remove direct control of their size and format.
 > - Fixed release removes the queue choice in the state model; logs retain other information.
-> - Network packets have not yet been measured for indirect effects.
+> - Network packets were captured in two EZKL runs only, where every reply looked the same; indirect effects weren't analysed.
 
 ## Message size and format
 
@@ -27,7 +27,7 @@ So the server cannot directly choose the headers or packet sizes users see. This
 
 The FLI interlock prototype applies the same rule one layer down, on raw Ethernet: it never forwards the server's header or checksum, forces the addresses, enforces the length field, neutralises padding and builds a fresh frame. It accepts one residual, the length chosen for each frame, worth about a bit per frame, and charges it in its accounting rather than blocking it ([frame sanitization rules](https://github.com/JamesPetrie/interlock/blob/a0481f8822afc4839d1603593c802da8b632823d/docs/ethernet-frame-sanitization.md), [security architecture](https://github.com/JamesPetrie/interlock/blob/a0481f8822afc4839d1603593c802da8b632823d/docs/security-architecture.md#3-timing-isolation-and-metadata-removal)). This endpoint's fixed-size replies leave no such choice in the reply length.
 
-This is an argument, not yet a measurement. The server still decides when it answers, which could in principle change how the endpoint's operating system sends its packets. Packet captures are part of the registered timing tests, but the last runs skipped them. They are planned for the next runs on the Pi.
+This is an argument, not yet a measurement. The server still decides when it answers, which could in principle change how the endpoint's operating system sends its packets. Packet captures were part of protocols 6 and 7: every captured reply had the same size, TTL and window. Later runs, the FlashProve ones included, skipped them, and packet timing was not analysed.
 
 ## Identifiers, nonces and other protocols
 
@@ -49,7 +49,7 @@ Users cannot tell a full queue from honest heavy load. The [delivery catalogue](
 
 ## The endpoint's logs
 
-The endpoint logs fixed result and reason words, never arbitrary server text or proof hashes. Its records also include sequence numbers, elapsed time, input hashes and halt failure counts. Input hashes can link requests, and small input sets can be guessed. Access to these records remains an open question.
+The endpoint logs fixed result and reason words, never arbitrary server text or proof hashes. Its records also include sequence numbers, elapsed time, input hashes and halt failure counts. The Rust endpoint's per-reply `trace`, added for the FlashProve experiments, also records on the endpoint's clock when each request was admitted, when its answer arrived, when its check ran, its release target and send time, and the client's request id: the server's answer timing that fixed release hides from clients. Input hashes can link requests, and small input sets can be guessed. Access to these records remains an open question.
 
 Hashing a randomised proof would give the server another value to vary, so proof hashes are deliberately excluded.
 

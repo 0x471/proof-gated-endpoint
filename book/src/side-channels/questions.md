@@ -20,7 +20,7 @@ That is the target, not an exact-time promise. When the endpoint accepts a quest
 
 ## The target is t + 4 s. Can't the accomplice see that?
 
-Yes. The target depends on when the endpoint accepts the question, so it does not carry a secret chosen by the server. Actual arrival can still vary, and that variation is what our [timing tests](timing.md#the-leftover-trace) examine.
+Mostly. The target depends on when the endpoint accepts the question, not on the answer, so the answer can't move it. The server's earlier answers can still delay when the endpoint accepts a question, and the target with it. Actual arrival can still vary, and that variation is what our [timing tests](timing.md#the-leftover-trace) examine.
 
 ## What if an honest answer takes longer than 4 s?
 
@@ -36,7 +36,7 @@ Random delays blur a timing code but do not remove it. Replies near the edges of
 
 Our leading explanation is that the processor's state after idle time differs from its state just after checking a proof. This is not proven. Spin means staying awake and checking the clock in a loop near release time.
 
-With spin, no average shift was detected, but one registered decoder test was inconclusive. Another run on the stripped image was not detected; neither establishes absence of a channel. The runs do not isolate spin as the cause of the difference. See [Timing](timing.md#the-leftover-trace).
+With spin, no average shift was detected, but both decoder tests on the stock system were inconclusive, and taken together (a combination chosen after the runs) they lean towards a small trace. A run on the stripped image detected nothing; neither establishes absence of a channel. The runs do not isolate spin as the cause of the difference. See [Timing](timing.md#the-leftover-trace).
 
 ## How do 4 failures carry 16 bits? And how does that scale?
 
@@ -54,7 +54,7 @@ Ending connections and constructing fresh replies could apply to other protocols
 
 ## Is this tied to EZKL or to TCP?
 
-The design ideas apply more widely, but the implementation and measurements are specific. EZKL is the proof system used here; TCP carries the messages. Fixed release, arrival order and failure counting can be reused as ideas, not as already-tested implementations for another stack.
+The design ideas apply more widely, but the implementation and measurements are specific. EZKL and FlashProve's exact-match check are the proof systems used here; TCP carries the messages. Fixed release, arrival order and failure counting can be reused as ideas, not as already-tested implementations for another stack.
 
 The [binding rules](../binding-spec.md) tie an EZKL proof to its question and checked output. The proof's pinned length is also specific. Another proof system needs its own binding and length checks, plus a suitable deadline.
 

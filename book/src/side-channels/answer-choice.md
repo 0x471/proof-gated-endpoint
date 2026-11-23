@@ -7,7 +7,7 @@
 
 ## Why our test model has no such channel
 
-Our test model is deterministic: the same encoded input has one approved output. Under the proof and binding assumptions, the server cannot substitute a different output. This removes its choice of content, not information already present in the approved answer. All the measurements in this book describe that setting.
+Our test models are deterministic: the same encoded input has one approved output. With FlashProve the endpoint pins the exact-match policy file, so each step's accepted token is the top one, never a tolerated alternative (`docs/FLASHPROVE_BINDING.md`). Under the proof and binding assumptions, the server cannot substitute a different output. This removes its choice of content, not information already present in the approved answer. All the measurements in this book describe that setting.
 
 ## Why real language models are different
 
@@ -29,7 +29,7 @@ To remove this channel, **the proof must fix the output** for the agreed input a
 
 ## What exists today
 
-Zero-knowledge proofs of model computation, often called zkML, aim to check computation while hiding private data such as weights. The systems below make different claims about output choice. This table summarises their descriptions; we have not run or audited them.
+Zero-knowledge proofs of model computation, often called zkML, aim to check computation while hiding private data such as weights. The systems below make different claims about output choice. This table summarises their descriptions; apart from running FlashProve's exact-match check with its pinned verifier, we have not run or audited them.
 
 | System | Output rule described | Weight privacy claimed | Limit of that claim |
 |---|---|---|---|

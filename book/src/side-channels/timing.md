@@ -28,7 +28,7 @@ Under **fixed release**, the endpoint sets a target when it admits a question, m
 | B | t' | much later, but before t' + 4 s | t' + 4 s |
 | C | t'' | not by t'' + 4 s | t'' + 4 s, as `unavailable` |
 
-Fast or slow, the server cannot change that target. The endpoint never releases an admitted reply early, but its own processing and the network can delay delivery. There is no latest-send promise.
+The server's answer can't move that target: it is set before the answer exists. The server's earlier answers can still delay when the endpoint gets round to admitting a question, and the target moves with it (protocol 11's exploratory admission path). The endpoint never releases an admitted reply early, but its own processing and the network can delay delivery. There is no latest-send promise.
 
 If checking has not finished by the deadline, the reply becomes `unavailable`: the [failure channel](failures.md). An `ok` decided before the deadline stays `ok` if fixed release runs late, unless a halt or cap overrides it.
 
@@ -46,7 +46,7 @@ Suppose the server uses equally likely bits and delays only the 1-bits by d. The
 
 That exact result belongs to this model. Extra independent noise can reduce the information, and other delay distributions need their own analysis. Random waiting does not by itself remove the server's timing choice.
 
-Every random-wait configuration in the table still showed a signal; ideal fixed release did not. A smaller follow-up simulation did not detect some of the random-wait signals. Both setups are in [Measurements](../results.md#random-sleeps-instead-of-a-fixed-release-time-a-model-2-nov).
+Every random-wait configuration in the table still showed a signal; ideal fixed release, by construction of the model, did not. A smaller follow-up simulation did not detect some of the random-wait signals. Both setups are in [Measurements](../results.md#random-sleeps-instead-of-a-fixed-release-time-a-model-2-nov).
 
 {{#include ../results.md:random-sleeps}}
 
@@ -54,7 +54,7 @@ Ideal fixed release removes this delay choice when the answer is ready before th
 
 ## The leftover trace
 
-Fixed release stopped our one-second code, but a much finer test found a trace:
+Fixed release stopped the simple decoder for our one-second code, but with more answers a trained decoder still read it:
 
 {{#include ../results.md:no-spin-trace}}
 
@@ -127,6 +127,6 @@ This is a model-based confidence estimate, not a ceiling on every timing attack.
 
 {{#include ../results.md:own-cpu}}
 
-2. Charge for what is left. Petrie, Muhlhauser and Drotos propose committing to a predicted distribution of reply times and accounting for unexpected timing. Their paper, *Verifying AI Compute by Bounding Unexplained Information Exfiltration* (2026), also proposes fixed time windows. It describes an architecture, not a measured solution for this endpoint. Their public prototype, the FLI interlock, makes the windows concrete: time is cut into one-millisecond buckets, a packet is accepted only in the bucket its header names, and each bucket's packets leave together from a buffer in FPGA logic with no processor in the data path ([technical report](https://github.com/JamesPetrie/interlock/blob/a0481f8822afc4839d1603593c802da8b632823d/report/interlock-technical-report.md#33-timing-buckets), [security architecture](https://github.com/JamesPetrie/interlock/blob/a0481f8822afc4839d1603593c802da8b632823d/docs/security-architecture.md#3-timing-isolation-and-metadata-removal)). From outside, only the bucket is visible, and that is charged. Here a general-purpose processor does both the checking and the release, a likely reason a running check could delay a release (protocol 11 doesn't isolate the cause). Their own notes, at that commit, list the timing release as built but not yet verified on the chip. Their paper prefers an FPGA to a general-purpose processor for this role: it is closer to the production design and makes the absence of unintended information paths easier to reason about (Appendix B). It also says that, beyond deterministic computation, getting unexplained information close to zero would need fixed response sizes and replies within a fixed time window (§6). This endpoint does both, fixed-size replies and release at admission plus the deadline, and the measurements here show what remains.
+2. Charge for what is left. Petrie, Muhlhauser and Drotos propose committing to a predicted distribution of reply times and accounting for unexpected timing. Their paper, *Verifying AI Compute by Bounding Unexplained Information Exfiltration* (2026), also proposes fixed time windows. It describes an architecture, not a measured solution for this endpoint. Their public prototype, the FLI interlock, makes the windows concrete: time is cut into one-millisecond buckets, a packet is accepted only in the bucket its header names, and each bucket's packets leave together from a buffer in FPGA logic with no processor in the data path ([technical report](https://github.com/JamesPetrie/interlock/blob/a0481f8822afc4839d1603593c802da8b632823d/report/interlock-technical-report.md#33-timing-buckets), [security architecture](https://github.com/JamesPetrie/interlock/blob/a0481f8822afc4839d1603593c802da8b632823d/docs/security-architecture.md#3-timing-isolation-and-metadata-removal)). From outside, only the bucket is visible, and that is charged. Here a general-purpose processor does both the checking and the release, a likely reason a running check could delay a release (protocol 11 doesn't isolate the cause). Their own notes, at that commit, list the timing release as built but not yet verified on the chip. Their paper prefers an FPGA to a general-purpose processor for this role: it is closer to the production design and makes the absence of unintended information paths easier to reason about (Appendix B). It also says that, beyond deterministic computation, getting unexplained information close to zero would need fixed response sizes and replies within a fixed time window (§6). This endpoint has fixed-size replies and a fixed earliest release time, but no latest one; protocol 11's leak lives in that gap.
 
 These routes could complement each other, but neither supplies a complete timing bound for this device today.

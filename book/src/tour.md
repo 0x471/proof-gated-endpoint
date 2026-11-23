@@ -134,7 +134,7 @@ Each question moves through pending, checking and decided states. Release rules 
 | Fixed | Arrival order, never before admission + deadline; tests use 4 s | Every answer waits the budget; unfinished checks become `unavailable` |
 | Fixed with 5 ms spin | Wake 5 ms early, busy-wait until release | Some CPU cost; each loop callback blocks for at most the spin |
 
-Arrival order removes the server's choice of order. Fixed release also stopped the timing codes tried. Spin showed no average sub-millisecond shift; whether a weaker trace remains is unresolved. See [the leakage evidence](leakage.md).
+Arrival order removes the server's choice of order. Fixed release also stopped the simple timing decoders tried, though a trained decoder still read a trace without spin, and with FlashProve a check near a release delayed it enough to read. Spin showed no average sub-millisecond shift; whether a weaker trace remains is unresolved. See [the leakage evidence](leakage.md).
 
 At most `max_pending` (default 32) questions can wait, including held replies. Excess questions get `unavailable` immediately.
 

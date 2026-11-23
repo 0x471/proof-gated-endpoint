@@ -45,7 +45,7 @@ The state-machine tests exercise the admission and release rules with different 
 
 ## With slower checks: order turned into failures
 
-Admission order controls the order replies leave. It doesn't control the order answers are checked. The endpoint has one checker, and it takes answers in the order they arrive. With the EZKL toy model a check used a small part of the release budget, so every waiting answer was checked in time, whatever the order. A FlashProve check takes a large part of the deadline ([Measurements](../results.md#does-the-endpoint-work-with-a-large-proof-verifier)), and that opens a new channel.
+Admission order controls the order replies leave. It doesn't control the order answers are checked. The endpoint has one checker, and it takes answers in the order they arrive. With the EZKL toy model a check used a small part of the release budget, so at the queue depths tested (up to four waiting answers) every waiting answer was checked in time, whatever the order. A full default queue of 32 would not fit a 4 s budget. A FlashProve check takes a large part of the deadline ([Measurements](../results.md#does-the-endpoint-work-with-a-large-proof-verifier)), and that opens a new channel.
 
 The accomplice sends two questions together. The deadline fits one check, not two. The server sends both valid answers, the one it wants to keep first. The checker starts on it; the other answer waits, its check can't finish before its deadline, and that request gets `unavailable`. Which of the two failed is one bit. Every proof is valid, and the replies still leave in admission order.
 

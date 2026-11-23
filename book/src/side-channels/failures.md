@@ -38,7 +38,7 @@ The endpoint counts failures of admitted questions: those accepted for processin
 3. The next 64 replies are all `unavailable`, even if the server sends perfectly valid proofs.
 4. After that cooldown, counting starts fresh.
 
-During a cooldown every admitted reply has the same status. The server has no choice in that status sequence, but timing and logs remain separate channels. The window, the failure threshold and the cooldown length are all settings.
+During a cooldown every admitted reply has the same status. The server has no choice in that status sequence, but timing and logs remain separate channels, and inside a cooldown they cost the server nothing. The window, the failure threshold and the cooldown length are all settings.
 
 ## Why that gives a real bound
 
@@ -84,7 +84,7 @@ The server doesn't need a broken proof to make a chosen request fail. With Flash
 
 ## How a logging device treats failures
 
-The FLI interlock prototype drops invalid packets silently, with no drop counters or status frames, so a dropped packet never leaves the node; an empty response slot is visible and charged instead ([security architecture](https://github.com/JamesPetrie/interlock/blob/a0481f8822afc4839d1603593c802da8b632823d/docs/security-architecture.md#3-timing-isolation-and-metadata-removal); [technical report](https://github.com/JamesPetrie/interlock/blob/a0481f8822afc4839d1603593c802da8b632823d/report/interlock-technical-report.md#74-what-a-challenged-slot-pays), §7.4). That suits a device that records and certifies traffic. The same lever appears in their paper's threat table on the other side of the protocol: a recomputation server that fails certificates selectively can encode one bit per challenge (Petrie, Muhlhauser and Drotos 2026, Appendix A). A gate that answers every admitted question has to send something, so this endpoint sends one uniform `unavailable` at the release time: the failure shows, its cause and its timing don't.
+The FLI interlock prototype drops invalid packets silently, with no drop counters or status frames, so a dropped packet never leaves the node; an empty response slot is visible and charged instead ([security architecture](https://github.com/JamesPetrie/interlock/blob/a0481f8822afc4839d1603593c802da8b632823d/docs/security-architecture.md#3-timing-isolation-and-metadata-removal); [technical report](https://github.com/JamesPetrie/interlock/blob/a0481f8822afc4839d1603593c802da8b632823d/report/interlock-technical-report.md#74-what-a-challenged-slot-pays), §7.4). That suits a device that records and certifies traffic. The same lever appears in their paper's threat table on the other side of the protocol: a recomputation server that fails certificates selectively can encode one bit per challenge (Petrie, Muhlhauser and Drotos 2026, Appendix A). A gate that answers every admitted question has to send something, so this endpoint sends one uniform `unavailable` at the release time: the failure shows, its cause doesn't. Its timing didn't either until a review on 23 Nov found that a check that ran out of time left about a millisecond later than a rejected answer; that is fixed in software (K58).
 
 ## Restarts
 

@@ -31,17 +31,17 @@ The endpoint holds two separate connections. Users connect to the endpoint. The 
 
 When an answer arrives, the endpoint reads it, checks the proof and keeps only the checked output numbers. It then writes a brand-new reply of a fixed size on the user's connection. The server's own bytes and packets never reach the user.
 
-So the server cannot directly choose the reply's encoding or copy its own packet headers to the user. Its behaviour can still affect timing and failures; indirect packet effects have not been measured.
+So the server cannot directly choose the reply's encoding or copy its own packet headers to the user. Its behaviour can still affect timing and failures; packets were captured in two runs only, where every reply looked the same, and indirect effects weren't analysed.
 
 ## The channels at a glance
 
 | Channel | How the server signals | Our defence | Status |
 |---|---|---|---|
 | [Order](side-channels/order.md) | answers open questions in a chosen order | write admitted replies in admission order | server's chosen write order removed; with slow checks, answer order still picks which request runs out of time |
-| [Timing](side-channels/timing.md) | answers fast for a 0, slow for a 1 | fixed release targets | simple code stopped; finer tests mixed; with FlashProve, a check near a release delays it slightly and a client read it; no general bound |
+| [Timing](side-channels/timing.md) | answers fast for a 0, slow for a 1 | fixed release targets | simple decoder stopped; a trained decoder read a trace without spin; finer tests mixed; with FlashProve, a check near a release delays it slightly and a client read it; no general bound |
 | [Failures](side-channels/failures.md) | makes chosen answers fail | optional failure cap with forced cooldowns | counted bound on admitted reply statuses, per boot |
-| [Choosing among valid answers](side-channels/answer-choice.md) | picks which of several accepted answers to send | fix or bound output choice | not measured: our toy relation has one output per encoded input |
-| [Size, packets, queue and logs](side-channels/other.md) | varies format, packets, refusals or log events | fixed formats, fresh replies and release rules | direct choices restricted; packet effects unmeasured and logs retain information |
+| [Choosing among valid answers](side-channels/answer-choice.md) | picks which of several accepted answers to send | fix or bound output choice | not measured: our test relations have one output per encoded input (EZKL's toy model; FlashProve under its pinned exact-match policy) |
+| [Size, packets, queue and logs](side-channels/other.md) | varies format, packets, refusals or log events | fixed formats, fresh replies and release rules | direct choices restricted; packets captured in two runs only, and logs retain information |
 
 The core Pi experiment compared immediate forwarding, arrival-order release and fixed release, with one run per table cell. It used one client; the ordering test kept several questions open on that connection. The fixed-release budget was 4 s:
 
