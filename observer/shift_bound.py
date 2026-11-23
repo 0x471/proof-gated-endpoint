@@ -14,8 +14,10 @@ and bit-0 answers be, and how many bits per answer would a shift that large carr
 
 This bounds the encoder used in that run, read as a shift of the mean, under a Gaussian noise model.
 It is not a bound on every code: another encoder may shift times further; noise that isn't Gaussian
-can let a code carry more than the formula says (for a given spread, Gaussian noise is the worst
-case for the sender); and no finite run can rule out a code that hides information in fine detail of
+can let a code carry more than the formula says (Gaussian noise is the worst case for the sender
+for a given variance, but the noise figure here is a robust spread, and for uniform noise the
+information grows with the shift itself, not its square); the bootstrap treats replies as
+independent, so drift or autocorrelation makes the interval too narrow; and no finite run can rule out a code that hides information in fine detail of
 the time distribution. A guaranteed bound has to come from the design, not from measurement.
 """
 from __future__ import annotations
