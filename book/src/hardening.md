@@ -2,7 +2,7 @@
 
 > **In short**
 > - Each layer limits what an attacker can send, change or reach.
-> - Reviews found twelve bugs: eight in the release path and the checker, four in the update installer. All were fixed, with tests that fail on the old code.
+> - Reviews found thirteen bugs: eight in the release path and the checker, five in the update installer. All were fixed, with tests that fail on the old code.
 > - The checker still trusts the proof system's verdict. Physical protection and secure boot remain outside the demonstrated result.
 
 ## The layers
@@ -74,7 +74,7 @@ The [catalogue](attacks.md) gives each scenario's result and evidence, or says t
 
 ## Bugs found by review
 
-Independent reviews of the code (run with AI tools) found eight real bugs in the release path and the checker, listed here, and four in the update installer (K45-K48). Five of the first six affected answers held until their release turn.
+Independent reviews of the code (run with AI tools) found eight real bugs in the release path and the checker, listed here, and five in the update installer (K45-K48, and on 23 Nov a power cut between the install's two renames that left the store unrepairable). Five of the first six affected answers held until their release turn.
 
 | Bug | Fix or evidence |
 |---|---|

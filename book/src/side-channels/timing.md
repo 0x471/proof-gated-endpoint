@@ -30,7 +30,7 @@ Under **fixed release**, the endpoint sets a target when it admits a question, m
 
 The server's answer can't move that target: it is set before the answer exists. The server's earlier answers can still delay when the endpoint gets round to admitting a question, and the target moves with it (protocol 11's exploratory admission path). The endpoint never releases an admitted reply early, but its own processing and the network can delay delivery. There is no latest-send promise.
 
-If checking has not finished by the deadline, the reply becomes `unavailable`: the [failure channel](failures.md). An `ok` decided before the deadline stays `ok` if fixed release runs late, unless a halt or cap overrides it.
+If checking has not finished by the deadline (with spin, the deadline minus the spin, so that every reply leaves the same way), the reply becomes `unavailable`: the [failure channel](failures.md). An `ok` decided before the deadline stays `ok` if fixed release runs late, unless a halt or cap overrides it.
 
 The endpoint does not compute "4 s minus the verification time". At admission it records an absolute target on a monotonic clock, which is unaffected by changes to wall-clock time.
 
