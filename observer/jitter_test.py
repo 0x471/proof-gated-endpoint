@@ -78,8 +78,9 @@ def heldout_errors(ms: list[float], labels: str) -> list[float]:
     return out
 
 
-def heldout_report(name: str, ms: list[float], labels: str, perms: int, seed: int = 3) -> None:
-    """Held-out decoder errors, with a null that refits on shuffled labels and keeps the better half."""
+def heldout_report(name: str, ms: list[float], labels: str, perms: int, seed: int = 3) -> float:
+    """Held-out decoder errors, with a null that refits on shuffled labels and keeps the better half.
+    Prints the result rounded and returns the exact null p, for callers that apply a decision rule."""
     errs = heldout_errors(ms, labels)
     rng, lab, hits = random.Random(seed), list(labels), 0
     for _ in range(perms):
@@ -87,6 +88,7 @@ def heldout_report(name: str, ms: list[float], labels: str, perms: int, seed: in
         hits += min(heldout_errors(ms, "".join(lab))) <= min(errs)
     print(f"{name}: held-out errors {errs[0]:.2f} / {errs[1]:.2f}; null P(better half <= {min(errs):.2f}) = "
           f"{(hits + 1) / (perms + 1):.4f} ({perms} shuffles, refit each time)")
+    return (hits + 1) / (perms + 1)
 
 
 def report(name: str, ms: list[float], labels: str, perms: int) -> None:
