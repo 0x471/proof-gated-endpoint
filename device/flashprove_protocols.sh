@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Protocols 9-12 on the Pi, as registered in docs/EXPERIMENT_PROTOCOL_6.md before any confirmatory data.
+# Protocols 9-12 on the Pi, as registered before any confirmatory data: 9-11 in docs/EXPERIMENT_PROTOCOL_6.md,
+# 12 in docs/EXPERIMENT_PROTOCOL_7.md.
 # Usage from the repo root: CONFINE=seccomp-only PY=... device/flashprove_protocols.sh 9|10|11|12
 # OUT defaults to runs/p<N>_<UTC time>. Arms run in the registered order through device/flashprove_scenario.sh;
 # each arm's bits come from its registered seed (Python's random.Random(seed), one choice of "0"/"1" per bit)
 # and are written to OUT/NAME.bits before the arm starts. Honest arms get their paired code arm's bits as
 # sham labels. ARMS="name ..." runs only those arms (to repeat a failed arm in full, into the same OUT); an
 # earlier attempt's files are moved to OUT/attempt_<UTC time>_<random>/ first, never overwritten. Stops at the first
-# failed arm. Before and after each arm, this machine's load average and ten busiest processes go to OUT/NAME.laptop.txt.
+# failed arm. Before and after each arm, this machine's load average and ten busiest processes go to OUT/NAME.laptop.txt,
+# and during it the load average every 10 s to OUT/NAME.laptop_load.log.
 # A cpu column of - leaves RELEASE_CPU unset; protocol 12 also sets CPU_SAMPLE=1 (device/pi_cpu_sample.sh) in every arm.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -60,6 +62,15 @@ laptop_state() {
   echo "$1 $(date -u +%Y-%m-%dT%H:%M:%SZ) $(uptime)"
   ps -Ao pcpu,pid,comm -r 2>/dev/null | head -11 || true
 }
+# During each arm, every 10 s: Unix time and the laptop's 1-minute load average (macOS, else Linux).
+laptop_load_log() {
+  while :; do
+    l=$(sysctl -n vm.loadavg 2>/dev/null | tr -d '{}' || true)
+    [ -n "$l" ] || l=$(cut -d' ' -f1-3 /proc/loadavg 2>/dev/null)
+    echo "$(date -u +%s) $l"
+    sleep 10
+  done
+}
 [ "$P" = 12 ] && export CPU_SAMPLE=1
 mkdir -p "$OUT"
 fails=0
@@ -75,10 +86,14 @@ while read -r name release n batch deadline period cap pending cpu seed nbits sk
   if [ "$cap" = - ]; then unset CAP; else export CAP="${cap//,/ }"; fi
   if [ "$cpu" = - ]; then unset RELEASE_CPU; else export RELEASE_CPU="$cpu"; fi
   laptop_state before > "$OUT/$name.laptop.txt"
+  laptop_load_log > "$OUT/$name.laptop_load.log" &
+  sampler=$!
   # shellcheck disable=SC2086
-  device/flashprove_scenario.sh "$name" "$release" "$n" "$batch" -- ${args//BITS/$b} </dev/null \
-    || { laptop_state after >> "$OUT/$name.laptop.txt"; echo "FAIL $name: stopping; repeat it in full with ARMS=$name OUT=$OUT"; fails=1; break; }
+  device/flashprove_scenario.sh "$name" "$release" "$n" "$batch" -- ${args//BITS/$b} </dev/null
+  rc=$?
+  kill "$sampler" 2>/dev/null; wait "$sampler" 2>/dev/null
   laptop_state after >> "$OUT/$name.laptop.txt"
+  [ "$rc" = 0 ] || { echo "FAIL $name: stopping; repeat it in full with ARMS=$name OUT=$OUT"; fails=1; break; }
 done <<< "$PLAN"
 echo "protocol $P: $([ $fails = 0 ] && echo "all arms ok" || echo "stopped at a failed arm"); files in $OUT"
 [ "$fails" = 0 ]

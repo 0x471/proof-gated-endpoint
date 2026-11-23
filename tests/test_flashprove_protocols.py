@@ -90,6 +90,7 @@ def test_protocol_12_runs_six_interleaved_arms_with_registered_cpu_and_bits(tmp_
     for name in bits:
         text = (out / f"{name}.laptop.txt").read_text()
         assert text.startswith("before ") and "\nafter " in text
+        assert (out / f"{name}.laptop_load.log").exists()
 
 
 def test_earlier_protocols_keep_release_cpu_and_sampling_off(tmp_path):
