@@ -59,6 +59,7 @@ impl Policy {
             || !(1..=4096).contains(&capacity)
             || halt_after.is_some_and(|n| n == 0 || n > 1 << 30)
             || spin > 50_000_000
+            || (mode == Mode::Fixed && spin >= deadline)
         {
             return Err("invalid policy");
         }
@@ -250,16 +251,29 @@ impl Core {
         }
     }
 
+    // The latest time an answer can still be decided. Under fixed release that is `spin` before
+    // the release, so a reply decided at its deadline is held when the spin starts and leaves by
+    // the same spun path as one decided early: otherwise silence (released late, after a coarse
+    // wake-up) and a bad proof (released on time) would give the same `unavailable` different times.
+    fn cutoff(&self, due: u64) -> u64 {
+        if self.policy.mode == Mode::Fixed {
+            due.saturating_sub(self.policy.spin)
+        } else {
+            due
+        }
+    }
+
     pub fn budget(&mut self, seq: u64, now: u64) -> Option<u64> {
         let p = self.entries.get(&seq)?;
         if !matches!(p.state, State::Checking) {
             return None;
         }
-        if now >= p.due {
+        let cut = self.cutoff(p.due);
+        if now >= cut {
             self.decide(seq, Decision::failure("deadline", ""));
             return None;
         }
-        Some(p.due - now)
+        Some(cut - now)
     }
 
     pub fn complete(&mut self, seq: u64, now: u64, decision: Decision) {
@@ -310,7 +324,7 @@ impl Core {
         let seqs: Vec<_> = self
             .entries
             .iter()
-            .filter(|(_, p)| p.due <= now && !matches!(p.state, State::Held(_)))
+            .filter(|(_, p)| self.cutoff(p.due) <= now && !matches!(p.state, State::Held(_)))
             .map(|(s, _)| *s)
             .collect();
         for seq in seqs {
@@ -322,7 +336,7 @@ impl Core {
         self.entries
             .values()
             .filter(|p| !matches!(p.state, State::Held(_)))
-            .map(|p| p.due)
+            .map(|p| self.cutoff(p.due))
             .min()
     }
 

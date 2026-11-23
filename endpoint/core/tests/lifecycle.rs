@@ -261,3 +261,46 @@ fn random_event_sequences_preserve_safety_and_liveness() {
         }
     }
 }
+
+#[test]
+fn fixed_release_decides_a_silent_answer_before_the_spin_so_it_spins_too() {
+    // Deadline 100, spin 5: an answer must be decided by 95, so a silent server's deadline
+    // failure is held when the spin starts and leaves exactly at 100, like a reject.
+    let mut c = core(Mode::Fixed, None);
+    c.admit(0, true);
+    c.admit(0, true);
+    c.answer(2);
+    c.complete(2, 10, Decision::failure("reject", "proof"));
+    assert_eq!(c.next_expiry(), Some(95));
+    assert_eq!(c.answer(1), Answer::Check);
+    assert_eq!(c.budget(1, 90), Some(5));
+    assert_eq!(c.pump(90, false), Step::Idle); // the driver wakes on next_expiry, at 95
+    c.expire(95);
+    assert_eq!(c.pump(95, false), Step::SpinUntil(100));
+    assert_eq!(c.pump(99, true), Step::WaitUntil(99));
+    assert_eq!(
+        drain(&mut c, 100),
+        [(1, Decision::failure("deadline", "")), (2, Decision::failure("reject", "proof"))]
+    );
+    // An answer finishing inside the spin window is too late, as a check past the deadline was.
+    let mut c = core(Mode::Fixed, None);
+    c.admit(0, true);
+    c.answer(1);
+    c.complete(1, 96, Decision::accept());
+    assert_eq!(drain(&mut c, 100), [(1, Decision::failure("deadline", ""))]);
+}
+
+#[test]
+fn arrival_keeps_the_full_deadline() {
+    let mut c = core(Mode::Arrival, None);
+    c.admit(0, true);
+    c.answer(1);
+    assert_eq!(c.budget(1, 96), Some(4));
+    assert_eq!(c.next_expiry(), Some(100));
+}
+
+#[test]
+fn fixed_release_refuses_a_spin_as_long_as_the_deadline() {
+    assert!(Policy::new(5, 8, None, Mode::Fixed, 5).is_err());
+    assert!(Policy::new(5, 8, None, Mode::Arrival, 5).is_ok());
+}
