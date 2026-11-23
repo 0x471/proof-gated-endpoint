@@ -35,6 +35,32 @@ fn kill_group(child: &mut Child) {
     let _ = child.kill();
     let _ = child.wait();
 }
+// Whether the child has exited, leaving it unreaped (WNOWAIT) so its PID stays reserved.
+fn exited(child: &Child) -> io::Result<bool> {
+    // A zeroed siginfo_t reads as "no child changed state" if waitid reports nothing.
+    let mut info: libc::siginfo_t = unsafe { std::mem::zeroed() };
+    let r = unsafe {
+        libc::waitid(
+            libc::P_PID,
+            child.id() as libc::id_t,
+            &mut info,
+            libc::WEXITED | libc::WNOHANG | libc::WNOWAIT,
+        )
+    };
+    if r != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(siginfo_pid(&info) != 0)
+}
+#[cfg(target_os = "linux")]
+fn siginfo_pid(info: &libc::siginfo_t) -> libc::pid_t {
+    // Filled in by waitid for a child that exited; zero otherwise.
+    unsafe { info.si_pid() }
+}
+#[cfg(not(target_os = "linux"))]
+fn siginfo_pid(info: &libc::siginfo_t) -> libc::pid_t {
+    info.si_pid
+}
 fn read_chunk(pipe: &mut impl Read, out: &mut Vec<u8>, eof: &mut bool) -> io::Result<()> {
     if *eof {
         return Ok(());
@@ -129,12 +155,21 @@ pub fn collect(mut cmd: Command, timeout: Duration, input: &[u8]) -> Option<(Opt
             return None;
         }
         if oe && ee {
-            match child.try_wait() {
-                Ok(Some(status)) => {
+            // Wait for the leader without reaping it, so its PID (the group's id) can't be reused
+            // while the rest of the group is killed: a verifier's own children must not outlive
+            // its check, even after a normal exit.
+            match exited(&child) {
+                Ok(true) => {
+                    unsafe {
+                        libc::kill(-(child.id() as i32), libc::SIGKILL);
+                    }
+                    let Ok(status) = child.wait() else {
+                        return None;
+                    };
                     return (offset == input.len() && Instant::now() < end)
                         .then(|| (status.code(), out, err));
                 }
-                Ok(None) => (),
+                Ok(false) => (),
                 Err(_) => {
                     kill_group(&mut child);
                     return None;
@@ -274,6 +309,13 @@ impl Filter {
             Self::eq(Self::ARCH, 1, 0),
             Self::ret(Self::KILL),
             Self::load(0),
+        ]);
+        // x32 calls share x86_64's arch value with bit 30 set in the number; they would match no
+        // rule, so a filter that allows the rest would let them through.
+        #[cfg(target_arch = "x86_64")]
+        f.0.extend([
+            Self::op(libc::BPF_JMP | libc::BPF_JGE | libc::BPF_K, 0x4000_0000, 0, 1),
+            Self::ret(Self::KILL),
         ]);
         f.0.extend([
             Self::eq(libc::SYS_clone3 as u32, 0, 1),
@@ -540,8 +582,10 @@ fn landlock(rules: &[(std::path::PathBuf, u64)]) -> io::Result<()> {
 /// Confines an external verifier just before it is executed. With `landlock` it may read only
 /// beneath `root` (the pinned copies and the job files), the system library directories and the
 /// loader cache, and execute only `verifier` and its program interpreter. The seccomp filter, in
-/// both modes, refuses changing any file, sockets, tracing, other processes' memory, signals by pid,
-/// new sessions, process groups and namespaces, keys, modules, io_uring and further kinds of exec.
+/// both modes, refuses changing any file, sockets, tracing, other processes' memory, signals to any
+/// other process or thread, other processes' limits, System V and POSIX message, semaphore and
+/// shared-memory objects, new sessions, process groups and namespaces, keys, modules, io_uring and
+/// further kinds of exec.
 /// Without `landlock` (aarch64 only, for kernels built without it) the verifier can still read
 /// what its user can and execute other programs, which inherit the filter and the limits. Forks and
 /// threads stay allowed: a whole `cp_verify` call forks one process per stage.
@@ -598,9 +642,30 @@ pub fn confine_verifier(
             libc::SYS_process_vm_readv,
             libc::SYS_process_vm_writev,
             libc::SYS_kill,
+            libc::SYS_tkill,
+            libc::SYS_tgkill,
+            libc::SYS_rt_sigqueueinfo,
+            libc::SYS_rt_tgsigqueueinfo,
             libc::SYS_pidfd_open,
             libc::SYS_pidfd_send_signal,
             libc::SYS_pidfd_getfd,
+            libc::SYS_shmget,
+            libc::SYS_shmat,
+            libc::SYS_shmctl,
+            libc::SYS_msgget,
+            libc::SYS_msgsnd,
+            libc::SYS_msgrcv,
+            libc::SYS_msgctl,
+            libc::SYS_semget,
+            libc::SYS_semop,
+            libc::SYS_semtimedop,
+            libc::SYS_semctl,
+            libc::SYS_mq_open,
+            libc::SYS_mq_unlink,
+            libc::SYS_mq_timedsend,
+            libc::SYS_mq_timedreceive,
+            libc::SYS_mq_notify,
+            libc::SYS_mq_getsetattr,
             libc::SYS_setsid,
             libc::SYS_setpgid,
             libc::SYS_unshare,
@@ -628,6 +693,8 @@ pub fn confine_verifier(
         ])
         .read_only()
         .allow_unless(libc::SYS_clone, 0, namespaces)
+        // Its own limits only (pid 0, as setrlimit and getrlimit use), never another process's.
+        .allow_if(libc::SYS_prlimit64, 0, &[0])
         .install_allowing_rest()
 }
 
@@ -1004,6 +1071,40 @@ mod tests {
             shell("printf 'accept\\n'; kill -KILL $$", 1000),
             Verdict::Error
         );
+    }
+    #[test]
+    fn a_normal_exit_kills_grandchildren_too() {
+        // Found by review, 23 Nov: the group was killed only on the deadline and error paths.
+        let path = std::env::temp_dir().join(format!("pge-survivor-{}", std::process::id()));
+        let mut cmd = Command::new("/bin/sh");
+        cmd.args([
+            "-c",
+            "(exec >/dev/null 2>&1; sleep 30) & printf '%s' $! > \"$1\"; printf 'accept\\n'",
+            "probe",
+        ])
+        .arg(&path);
+        assert_eq!(run(cmd, Duration::from_secs(5), b""), Verdict::Accept);
+        let pid = std::fs::read_to_string(&path).unwrap();
+        std::fs::remove_file(path).unwrap();
+        let mut stopped = false;
+        for _ in 0..100 {
+            let status = Command::new("/bin/ps")
+                .args(["-o", "stat=", "-p", pid.trim()])
+                .output()
+                .unwrap();
+            let state = String::from_utf8_lossy(&status.stdout);
+            if state.trim().is_empty() || state.trim().starts_with('Z') {
+                stopped = true;
+                break;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        if !stopped {
+            let _ = Command::new("/bin/kill")
+                .args(["-KILL", pid.trim()])
+                .status();
+        }
+        assert!(stopped, "a verifier's child outlived its check");
     }
     #[test]
     fn deadline_kills_grandchildren_too() {
