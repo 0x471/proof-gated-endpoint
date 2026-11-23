@@ -91,6 +91,7 @@ def test_effect_is_a_magnitude_reading():
     assert reading((0.1, 0.3), (-0.2, -0.01)) == "increased"
     assert reading((0.1, 0.3), (-0.01, 0.01)) == "no difference shown"
     assert reading((-0.01, 0.3), (0.01, 0.2)) == "no difference shown"  # no U shift shown, nothing to reduce
+    assert reading((-0.3, -0.1), (0.01, 0.2)) == "reduced"  # a negative U shift that pinning shrank
 
 
 def test_a_reversed_sign_under_pinning_is_not_a_reduction():

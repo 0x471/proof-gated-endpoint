@@ -41,7 +41,7 @@ Bits use `random.Random(seed)` and one `choice('01')` per bit; a second block co
 2. **P, primary.** The same on `p12_SP1` + `p12_SP2`, control `p12_HP`.
 3. **The defence's effect, tested directly.** Release lateness on the endpoint's clock (sent minus target): the median for 1 bits minus the median for 0 bits in U and in P, and U minus P.
    - The intervals are 99 percent bootstrap intervals (10000 resamples within each block and bit).
-   - **Reduced** only if d(U)'s interval and the interval of |d(U)| - |d(P)| both lie above zero, **increased** if the latter lies below zero; otherwise no difference shown (amended 23 Nov from a signed U-minus-P reading, see the notes).
+   - **Reduced** only if d(U)'s interval excludes zero and the interval of |d(U)| - |d(P)| lies above zero, **increased** if the latter lies below zero; otherwise no difference shown (amended 23 Nov from a signed U-minus-P reading, see the notes).
    - The honest arms' differences are reported with permutation p values.
 4. **Secondaries.** They explain, never decide, and are all reported:
    - the client mean difference, as printed by `jitter_test.py`;
@@ -83,7 +83,7 @@ python3 observer/protocol12.py runs/p12_<time> --gate runs/fp_gate_<time>
 ## Notes before the first run
 
 - **23 Nov, before any protocol 12 data: changes after an external review of the code (Claude Mythos 5.2, at `1ed237c`).** Each was checked against the code, and the data checks against protocol 11's logs, before any change.
-  - **Analysis 3's reading is now about size, not sign.** The registered U-minus-P statistic is still printed. But a shift that reverses sign under pinning, and grows, would have read as "reduced". Now **reduced** needs d(U)'s interval above zero and the interval of |d(U)| - |d(P)| above zero; **increased** needs that interval below zero. d(P)'s sign is reported on its own.
+  - **Analysis 3's reading is now about size, not sign.** The registered U-minus-P statistic is still printed. But a shift that reverses sign under pinning, and grows, would have read as "reduced". Now **reduced** needs d(U)'s interval to exclude zero (either sign; corrected the same evening from "above zero", before any data, so a shrunk negative shift also counts) and the interval of |d(U)| - |d(P)| above zero; **increased** needs that interval below zero. d(P)'s sign is reported on its own.
   - **The bootstrap interval leaves out the same number of resamples at each end.** Before, it left out one fewer below than above.
   - **The decision rule uses the exact null p**, not the four-decimal value that `jitter_test.py` prints. Before, a p just under 0.01 could print as 0.0100 and fail "< 0.01".
   - **`protocol12.py` now checks the run against this registration and refuses a verdict if any check fails:**

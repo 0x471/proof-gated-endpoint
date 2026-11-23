@@ -14,7 +14,7 @@ last request carries none.
    control's > 0.05; not detected if the code's > 0.05; otherwise inconclusive.
 3. The defence's effect: release lateness on the endpoint's clock, median for 1 bits minus 0 bits, in U and
    in P, and U minus P with a 99 % bootstrap interval, resampled within each block and bit. Amended reading:
-   reduced only if d(U)'s interval lies above zero and the interval of |d(U)| - |d(P)| lies above zero;
+   reduced only if d(U)'s interval excludes zero and the interval of |d(U)| - |d(P)| lies above zero;
    increased if that interval lies below zero; d(P)'s sign is reported separately.
 4. Secondaries, which explain and never decide: the client mean difference (printed by jitter_test.py);
    the admission path with labels shifted by two (the held-out decoder on rows 2..256 of each block; the
@@ -264,8 +264,10 @@ def ci(xs: list[float], level: float = 0.99) -> tuple[float, float]:
 
 
 def effect_reading(b: dict) -> str:
-    """Amended 23 Nov, before any data: a magnitude reading, not a signed one."""
-    if b["ci_u"][0] > 0 and b["ci_mag"][0] > 0:
+    """Amended 23 Nov, before any data: a magnitude reading, not a signed one. U must show a shift
+    (its interval excludes zero, either sign) for there to be anything to reduce."""
+    u_shift = b["ci_u"][0] > 0 or b["ci_u"][1] < 0
+    if u_shift and b["ci_mag"][0] > 0:
         return "reduced"
     if b["ci_mag"][1] < 0:
         return "increased"
