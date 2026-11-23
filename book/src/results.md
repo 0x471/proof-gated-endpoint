@@ -7,18 +7,20 @@
 |---|---|---|---|
 | Changed answer content | Blocked by proof | Blocked | About 0.24 s per check on the Pi; 4.98-5.13 s with FlashProve |
 | Reply order | Leaks | Tested ordering code blocked: replies follow question order | A slow reply delays later ones |
-| Reply timing | Leaks | Much reduced. Fixed release prevents early replies; a small trace remained without spin. With spin, a 512-answer test was inconclusive on stock OS and found nothing on the stripped image, one run | 4.0 s per answer instead of about 0.8 s |
-| Chosen failures | Leaks | Cap: 8 of 32 planted bits recovered instead of 32/32. Stopping at the first failure released nothing readable; pre-registered, 2 Nov | Cap: 54 of 128 answers ok instead of 120 during continued failures; an honest server loses none. Stopping answers nothing after the first failure |
-| FlashProve: reply timing | Leaks: arrival release, positive control decoded | Fixed release with no check running at the release: a 1 s timing code not detected at 512 replies, one boot (protocol 9) | Every reply waits the deadline of 10 s |
-| FlashProve: order turned into failures | Not applicable | Leaks with every proof valid: when two answers wait and the deadline fits one check, answer order picks the failing request, 128 of 128 bits (protocol 10). A deadline that fits both checks: nothing decoded. Cap: 54 bits per 256 requests | A longer deadline (12 instead of 7.5 s), or one pending question: 128 of 256 turned away |
-| FlashProve: load near a release | Not applicable | Leaks: a check running at another reply's release delays it by about 0.21 ms on the endpoint's clock, and a client decoded the code (null p 0.0005, protocol 11). No defence tested yet | Not measured |
+| Reply timing | Leaks | Much reduced. Fixed release prevents early replies; a small trace remained without spin, read by a trained decoder. With spin, two 512-answer tests were inconclusive on stock OS and one found nothing on the stripped image | 4.0 s per answer instead of about 0.8 s |
+| Chosen failures | Leaks | Cap: 8 of 32 planted bits read by the registered decoder, 16 by one that knows the cap's rule (exploratory, 23 Nov), instead of 32/32. Stopping at the first failure: where it stopped stays readable, here the first 4 of 32 bits (at most 7.0 bits, once); pre-registered, 2 Nov | Cap: 54 of 128 answers ok instead of 120 during continued failures; an honest server lost none in one 128-answer run. Stopping answers nothing after the first failure |
+| FlashProve: reply timing | Leaks: arrival release, positive control decoded | Fixed release with no check running at the release: a 1 s timing code not detected at 512 replies, one boot, laptop not idle, sensitivity unknown (protocol 9) | Every reply waits the deadline of 10 s |
+| FlashProve: order turned into failures | Not applicable | Leaks with every proof valid: when two answers wait and the deadline fits one check, answer order picks the failing request, 128 of 128 bits (protocol 10). A deadline that fits both checks: nothing decoded. Cap: 54 bits per 256 requests | A deadline that fits every waiting check (12 instead of 7.5 s for pairs), or one pending question: 128 of 256 turned away |
+| FlashProve: load near a release | Not applicable | Leaks: a check started about 1 s before another reply's release delayed it by about 0.21 ms on the endpoint's clock, and a client decoded the code (null p 0.0005, protocol 11, laptop not idle). Protocol 12 repeats it with a defence | Not measured |
+| Failure cause in the release time | Not applicable | Leaked, found 23 Nov in earlier logs: a reply whose check ran out of time left about 0.5-2 ms after its release time, a rejected or accepted one about 0.1 ms, though all failures read `unavailable`. Fixed in software, not yet on the Pi | 5 ms less checking time |
 <!-- ANCHOR_END: findings -->
 
 > **In short**
 > - Arrival order stopped the ordering code tried. Fixed release reduced timing signals; failures still leaked.
-> - The registered spin test was inconclusive on the stock system and detected nothing on the stripped image, once each.
+> - With spin, the timing test was inconclusive twice on the stock system and detected nothing once on the stripped image.
 > - Failure caps reduced leakage at a large availability cost. Random sleeps kept leaking in a model.
 > - With FlashProve's slower checks (19-21 Nov), a timing code through fixed release wasn't detected. But answer order chose which request failed, with valid proofs only, and a check near a release delayed it enough for a client to read.
+> - The laptop that played server and client wasn't idle during the FlashProve protocols (9-11), against their registration; protocol 12 repeats the load test with it idle.
 
 Unless stated otherwise, runs used one Raspberry Pi 4 with 2 GB and 64-bit Raspberry Pi OS Lite. An Apple M4 Pro laptop ran the Python EZKL prover and outside observer over direct Ethernet. Dates are 2026.
 
@@ -155,7 +157,7 @@ The device runs a static 64-bit ARM CI binary, without Python or the EZKL CLI. T
 | End to end with the laptop prover (honest, arrival, n = 16, two runs each, interleaved) | Rust 1008 / 1023 ms, Python 1065 / 1074 ms |
 | Misbehaving server (the table above, plus wrong id and dropped answers) | same outcomes as the Python endpoint; a proof made for another question is rejected |
 | Leak matrix (arrival and fixed release, the bits in the next section) | same as the Python endpoint: timing leaks 16/16 under arrival release; order blocked; failure position leaks 16/16 under both |
-| Failure cap on (W = 64, F = 1, C = 64; fixed release, 64 answers) | all 64 replies match `observer/cap_model.py`; 4 of 16 planted bits got out (16/16 without the cap); 18 of 64 answers ok (60 of 64 without it) |
+| Failure cap on (W = 64, F = 1, C = 64; fixed release, 64 answers) | all 64 replies match `observer/cap_model.py`; 4 of 16 planted bits got out to the block decoder, 8 to one that knows the cap's rule (16/16 without the cap); 18 of 64 answers ok (60 of 64 without it) |
 | Three connections at once (arrival and fixed, honest and order code) | all answers ok; the order code decoded to a constant |
 | 5 ms spin, 512 answers, the same pre-registered protocol | inconclusive again: held-out decoder 0.44 / 0.48 errors, p = 0.0325; received 0.8-2.8 ms after the release time |
 
@@ -169,11 +171,11 @@ Before fixing those issues, Rust was about 65 ms slower per answer end to end. B
 
 ### How much of the release budget does honest traffic use?
 
-One client used medians of 810-901 ms and at most 979 ms. Three concurrent connections used a median of 1,824 ms and at most 2,936 ms. All 72 honest answers passed, so this load caused no failures for the cap to count.
+One client used medians of 810-1,075 ms and at most 1,144 ms. Three concurrent connections used a median of 1,824 ms and at most 2,936 ms. All 276 honest answers passed, so this load caused no failures for the cap to count.
 
 <details><summary>Runs, queueing and scope</summary>
 
-Computed on 2 Nov from honest arrival and immediate runs on 19 and 29 Oct, using the laptop prover. Times run from sending a question to reading its answer. The one-client results comprise three runs of 16; the three-connection run has 24 answers from 29 Oct.
+Computed from every honest arrival and immediate run on 19 and 29 Oct, using the laptop prover. Times run from sending a question to reading its answer. The one-client results comprise 16 runs: two of 16 on 19 Oct; on 29 Oct the matrix run of 16, a run of 12, and the twelve Python and Rust comparison runs of 16. The three-connection run has 24 answers from 29 Oct. Corrected 23 Nov: the first version, computed on 2 Nov, used only three of these runs (at most 979 ms).
 
 The laptop proves one answer at a time. A round's third question waits for the first two. Fixed release turns an unchecked answer into `unavailable` at the deadline, so the budget must cover the busiest proving queue, not just one proof.
 
@@ -259,7 +261,7 @@ The core experiment ran on 19 Oct: one run per cell, 16 planted bits per channel
 <!-- ANCHOR: matrix -->
 | Channel the server uses | immediate (v0) | arrival (v1) | fixed |
 |---|---|---|---|
-| Timing: delay an answer by 1 s for a 1 | 16/16 recovered | 16/16 recovered | not recovered (12/16 wrong); answer times spread over 2.0 ms |
+| Timing: delay an answer by 1 s for a 1 | 16/16 recovered | 16/16 recovered | not recovered (12/16 wrong: the trace below with its sign reversed, two-sided binomial p 0.08); answer times spread over 2.0 ms |
 | Ordering: answer 3 concurrent requests in a chosen order | 16/16 recovered | decoded bits constant | decoded bits constant |
 | Failure position: fail one chosen answer in each 16 | 16/16 recovered | 16/16 recovered | 16/16 recovered |
 | No signal (honest server, timing decoder) | 8/16 wrong | 10/16 wrong | 7/16 wrong |
@@ -267,7 +269,7 @@ The core experiment ran on 19 Oct: one run per cell, 16 planted bits per channel
 <!-- ANCHOR_END: matrix -->
 
 - Ordering: arrival and fixed release produced constant decoded bits regardless of the planted message. On one connection, admission-order replies and increasing client ids enforce this by construction.
-- Timing: fixed release stopped recovery of the 1 s code, but left a smaller trace. Each answer waited the budget, about 5 times the honest median in this sequential run.
+- Timing: fixed release stopped this decoder, but the code left a smaller trace that a trained decoder read (below). Each answer waited the budget, about 5 times the honest median in this sequential run.
 - Failure position: every policy leaked the message.
 
 A separate localhost v0 run recovered floor(log2 k!) bits per batch of k concurrent questions without errors. It recovered 16/16, 32/32 and 64/64 bits for k = 2, 3, 4.
@@ -337,6 +339,8 @@ The primary held-out decoder missed 118 and 113 of 256, or 46 % and 44 %. Its re
 
 The registered rule calls a residue only below p = 0.01, and "not detected" only above 0.05. Hence the verdict is inconclusive. Its better half got 143 of 256 right, about 56 %, against 72-75 % without spin at n = 128 on 19 Oct.
 
+The Rust endpoint repeated the test on 29 Oct (p = 0.0325, inconclusive again). Taken together with Fisher's method, a combination chosen after the runs and not registered, the two give p ≈ 0.010: chance is the weaker reading, though this says neither how large the trace is nor which run carries it.
+
 This does not show the channel is gone or bound a cleverer observer. Separate days also cannot show that spin caused the difference. Idle wake-up latency is an unisolated hypothesis. Complete output: `docs/results/2026-10-20_spin5_512.md`.
 
 </details>
@@ -391,7 +395,7 @@ Near zero shift and with comparable noise, the estimate falls roughly as 1/n: th
 
 <details><summary>What this does and doesn't bound</summary>
 
-It bounds the encoder each run used, read as a mean shift, under a Gaussian noise model. Another encoder may shift times further. Noise that isn't Gaussian can let a code carry more: for a given spread, Gaussian noise is the worst case for the sender. No finite run rules out a code hidden in the fine detail of the time distribution. A guaranteed bound has to come from design, for example a release stage that can't see what the checker or the server did.
+It bounds the encoder each run used, read as a mean shift, under a Gaussian noise model. Another encoder may shift times further. Noise that isn't Gaussian can let a code carry more: Gaussian noise is the worst case for the sender for a given variance, but the noise figure here is a robust spread, and for some shapes (uniform noise, for example) the information then grows with the shift itself, not its square. No finite run rules out a code hidden in the fine detail of the time distribution. A guaranteed bound has to come from design, for example a release stage that can't see what the checker or the server did.
 
 </details>
 
@@ -412,7 +416,7 @@ The reading was fixed in advance: with nothing detected under shared, the isolat
 
 - Mutual information with 4 bins: about zero in both (p = 0.61 shared, 0.59 isolated).
 - `observer/shift_bound.py`: the data allow a shift of up to 0.25 ms (shared) and 0.15 ms (isolated), at most 0.063 and 0.017 bit per answer under the Gaussian model.
-- Packets: in all four runs every reply was one 38-byte packet with TTL 64 and the same TCP window; the timing runs and the honest runs look the same at packet level. The isolated capture holds all 512 replies.
+- Packets: in all four runs every captured reply was one 38-byte packet with TTL 64 and the same TCP window; the timing runs and the honest runs look the same at packet level. The isolated capture holds all 512 replies.
 - Deviations, declared before analysis: one capture per condition instead of one per run, and about 1.5 minutes of the honest shared run (16 of 256 replies) uncaptured after a capture was restarted under the same file name. `observer/pcap_trace.py --partial` reads the capture that starts mid-connection.
 - From outside, the run can't show that the kernel kept CPU 3 free of other tasks, only that the endpoint started with its placement, which it refuses to do otherwise.
 
@@ -493,14 +497,14 @@ Does the 0.1 s timing code get through fixed release when three clients ask at o
 | Without the delayed round (exploratory, declared before analysis) | 0.47 / 0.49 | 0.042 | 0.77 | +0.029 ms (0.08) | inconclusive |
 <!-- ANCHOR_END: clients-p6 -->
 
-The reading was fixed in advance: inconclusive again means the question stays open. Both three-client tests landed between the rule's thresholds, which fits a very small trace or chance; this sample size doesn't separate them. Without the delayed round, the data allow a shift of at most 0.06 ms, at most 0.007 bit per answer under the Gaussian model, or about 19 bits an hour at three clients.
+The reading was fixed in advance: inconclusive again means the question stays open. Both three-client tests landed between the rule's thresholds. Each alone fits a very small trace or chance; taken together (Fisher's method, chosen after the runs, not registered) they give p ≈ 0.006, which leans towards a very small trace. Without the delayed round, the data allow a shift of at most 0.06 ms, at most 0.007 bit per answer under the Gaussian model, or about 19 bits an hour at three clients.
 
 <details><summary>What disturbed the runs, and the captures</summary>
 
 - During the timing run the laptop's network bridge to the Pi went away for about 7 seconds. The three replies of round 238 arrived 10.8 s after they were sent instead of about 4 s; every answer was still ok and the run counted under the rule. The exploratory row drops that round from both runs.
 - The first honest run was cut off when the cable was unplugged. Afterwards the endpoint did not reconnect to the test server, most likely because its old connection was left half open with nothing to send; the Pi was restarted and the control ran about an hour after the timing run, on a fresh boot. All of this was recorded before any analysis.
 - Mutual information with 4 bins: p = 0.03 with all answers, 0.056 without the delayed round; the control was clean (p = 0.34 and 0.41).
-- Packets: every reply was one 38-byte packet with TTL 64 and the same TCP window, in the timing run and in the honest runs. The timing capture holds 1,143 of the run's 1,536 replies (the outage and a restart left gaps); the counted honest run was captured in full.
+- Packets: every captured reply was one 38-byte packet with TTL 64 and the same TCP window, in the timing run and in the honest runs. The timing capture holds 1,143 of the run's 1,536 replies (the outage and a restart left gaps); the counted honest run was captured in full.
 
 </details>
 
@@ -514,11 +518,13 @@ Pre-registered in `docs/EXPERIMENT_PROTOCOL_2.md`. Runs used stock OS, Rust CI b
 | Failure policy | Planted bits read back (of 32) | Answers ok (of 128) | At most, for any failure code (`observer/cap_bound.py`) |
 |---|---|---|---|
 | No cap | 32 (no errors) | 120 | 128 bits (one per answer) |
-| Cap: a 2nd failure within 64 replies starts 64 unavailable | 8 | 54 | 19.48 bits |
-| Cap: a 3rd failure within 64 replies starts 32 unavailable | 12 | 62 | 34.99 bits |
-| Stop after the first failure | none (the first answer failed; every later reply was `unavailable`) | 0 | the stopping position: at most log2(129) = 7.0 bits, once, until someone restarts it |
+| Cap: a 2nd failure within 64 replies starts 64 unavailable | 8 (16 with a decoder that knows the cap's rule) | 54 | 19.48 bits |
+| Cap: a 3rd failure within 64 replies starts 32 unavailable | 12 (24 with a decoder that knows the cap's rule) | 62 | 34.99 bits |
+| Stop after the first failure | 0 by the registered decoder; 4 from where it stopped (the first answer failed, so every reply was `unavailable`) | 0 | the stopping position: at most log2(129) = 7.0 bits, once, until someone restarts it |
 | Honest server, same cap as the second row | (no bits planted) | 128 | |
 <!-- ANCHOR_END: cap-vs-halt -->
+
+The registered decoder reads a block's bits only when exactly one of its replies is `unavailable`. A decoder that knows the cap's rule (`observer/cap_check.py`, added 23 Nov after the runs, so exploratory) replays the cap on what it sees: outside a cooldown every `unavailable` reply is the server's failure, so the block whose failure trips the cap still gives its bits. It read twice as many bits, with none wrong, and stayed within the bounds. The halt run's stopping position gives the first symbol; this run's bits happened to start with `0000`, so the halt fell on the first answer and no answer was ok.
 
 ### Choosing the cap's settings (a model, 3 Nov)
 
@@ -552,7 +558,7 @@ How long would a key take at the bound? The table gives the fewest replies after
 | Window 128, 1 failure, cooldown 128 | 3,645 | 29,750 | 4.0 hours | 3.6 seconds |
 <!-- ANCHOR_END: key-time -->
 
-The cap limits the rate per reply, not the total. At a busy deployment's traffic, a key's worth of bits fits in seconds at the bound, and several endpoints each with their own cap add up. A real budget has to count over time: a limit on failures per hour or per day, or accounting like Petrie, Muhlhauser and Drotos (2026). This is a model of the counted bound only; timing and logs are separate channels.
+The cap limits the rate per reply, not the total. At a busy deployment's traffic, a key's worth of bits fits in seconds at the bound, and several endpoints each with their own cap add up. A limit on failures per hour or per day bounds the rate over that period; only a budget that never refills, or a halt, bounds the total. Accounting like Petrie, Muhlhauser and Drotos (2026) charges what is left. This is a model of the counted bound only; timing and logs are separate channels.
 
 ## FlashProve on the Pi (19-21 Nov)
 
@@ -617,14 +623,14 @@ Registered in `docs/EXPERIMENT_PROTOCOL_6.md` before any data; one boot, all fiv
 <!-- ANCHOR: protocol-10 -->
 | Arm | Requests | Endpoint results | Outcome |
 |---|---|---|---|
-| Order code, batches of 3, D 20 | 192 | all accepted | 0 of 64 batches out of admission order; 64 of 128 bits right, p = 0.54: not detected |
+| Order code, batches of 3, D 20 | 192 | all accepted | 0 of 64 batches out of admission order; 64 of 128 bits right, p = 0.54: not detected. Every batch decoded to the same value, so the match count is the number of zeros drawn; the invariant count is the result |
 | Order to failure, batches of 2, D 7.5 | 256 | 128 accepted, 128 deadline | 128 of 128 bits right, p = 2.9 × 10⁻³⁹: leak shown |
 | The same code, D 12 (negative control) | 256 | all accepted | no failures, nothing decoded |
 | Order to failure with the cap (W 8, F 2, C 8) | 256 | 54 accepted, 57 deadline, 145 capped, 19 trips | descriptive: 54 bits decoded, all correct; 74 pairs erased |
 | Honest pairs with `--max-pending 1`, D 10 | 256 | 128 accepted, 128 busy | descriptive: the second of each simultaneous pair turned away |
 <!-- ANCHOR_END: protocol-10 -->
 
-The reply-order invariant held. With two answers waiting and a deadline that fits one check, the server's answer order chose which request failed, every proof valid, at one failed request per bit. A deadline that fits every waiting check gave nothing to read. The cap cut the rate to 54 bits per 256 requests but didn't stop it, and the receiver can see which pairs it erased. One request pending at a time removes the channel, because there is no queue to order, at the cost of turning simultaneous requests away.
+The reply-order invariant held. With two answers waiting and a deadline that fits one check, the server's answer order chose which request failed, every proof valid, at one failed request per bit. A deadline that fits every waiting check gave nothing to read. The cap cut the rate to 54 bits per 256 requests but didn't stop it, and the receiver can see which pairs it erased. One request pending at a time removes the channel by construction, because there is no queue to order (the arm ran an honest server only), at the cost of turning simultaneous requests away.
 
 ### Load near a release (21 Nov, protocol 11)
 
@@ -646,9 +652,23 @@ The mean differences are not significant beside a significant primary because a 
 
 **Exploratory, found after the runs: a second path through admission.** The endpoint stamps a request's admission when its event loop reaches it, and the release target is that stamp plus the deadline. A late admission therefore reaches the client unchanged, and the endpoint's lateness (sent minus target) can't see it. In the straddle code, request k+2 arrives while answer k+1's check is running, and bit k sets how far that check has got. With the labels shifted by two, the client's time minus the endpoint's own admission-to-send time differed by −0.28 ms between the two labels (permutation p below 0.001). Shifts of 0, 1 and 3 showed nothing, nor did the honest arm at a shift of two. The registered client decoder with labels shifted by two gave a null p of 0.003-0.005, depending on whether each block's last requests are kept. The pilot points the same way on far fewer bits. This was found by scanning several label shifts, so it is likely real but not shown; a future protocol should register it. It doesn't change protocol 11's verdict.
 
+### Failure cause in the release time (found 23 Nov in earlier logs)
+
+Under fixed release with spin, a reply was meant to leave at its release time whatever happened to it. A review on 23 Nov found two paths in the code: an answer decided early (accepted or rejected) was held and spun to the release time, but a deadline was decided only after the release time, after a wake-up rounded up to whole milliseconds, and sent without the spin. The endpoint's own trace (sent minus target, endpoint clock) shows the difference in runs already made. Every deadline here was a check still running when its time ran out; a silent server takes the same path.
+
+<!-- ANCHOR: failure-cause-timing -->
+| Run (spin 5 ms) | Deadline replies | Rejected replies | Accepted replies |
+|---|---|---|---|
+| Three device gates, 20-21 Nov | 6, median 1.78 ms late (0.84 to 2.11) | 30, median 0.10 ms (0.06 to 0.14) | 30, median 0.07 ms |
+| Protocol 10, deadline 7.5 s | 128, median 0.58 ms | none | 128, median 0.12 ms |
+| Protocol 10 with the cap | 57, median 0.59 ms | none | 54, median 0.10 ms |
+<!-- ANCHOR_END: failure-cause-timing -->
+
+Exploratory: no test was registered and no decoder was run. In the gates every deadline reply left later than every rejected one. A server that chooses between sending a bad proof and letting a check run out of time can therefore add a second symbol to each failure, for an observer who can resolve about a millisecond, though all three outcomes read `unavailable`. The software fix (23 Nov) makes every answer decided `spin` before its release under fixed release, so every reply is held when the spin starts; it is not yet on the Pi. Without spin, every release shares the same coarse wake-up, whose phase the server can still move by when it sends bytes.
+
 ## What these results don't show
 
-- Generality across devices, networks or loads. Most tests use one sequential client; ordering uses concurrent requests. Protocols 4 and 5 each add one load or several-client run. Packet sizes and TCP behaviour remain unmeasured.
+- Generality across devices, networks or loads. Most tests use one sequential client; ordering uses concurrent requests. Protocols 4 and 5 each add one load or several-client run. Packets were captured only in protocols 6 and 7 (every captured reply looked the same); packet timing, other TCP behaviour and the FlashProve runs were not captured.
 - Repeated-run reliability for leakage cells. The core matrix has one 16-bit run per cell, followed by the 128-bit residual tests and 512-bit spin repeat.
 - Leakage under other release budgets. We chose 4 s by hand and measured honest use of it, not the leakage trade-off.
 - A limit on a cleverer encoder's achieved leakage. The failure-pattern counts above cover only their specified observation and policy.
