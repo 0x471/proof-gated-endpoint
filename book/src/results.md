@@ -668,6 +668,7 @@ Exploratory: no test was registered and no decoder was run. In the gates every d
 
 ## What these results don't show
 
+- Two registered protocols were never run, so nothing from them is missing here: protocol 2 (the processor's speed policy, `docs/EXPERIMENT_PROTOCOL_2.md`) and protocol 8 (the frozen image, `docs/EXPERIMENT_PROTOCOL_5.md`). Both were cut from the plan; no data were collected.
 - Generality across devices, networks or loads. Most tests use one sequential client; ordering uses concurrent requests. Protocols 4 and 5 each add one load or several-client run. Packets were captured only in protocols 6 and 7 (every captured reply looked the same); packet timing, other TCP behaviour and the FlashProve runs were not captured.
 - Repeated-run reliability for leakage cells. The core matrix has one 16-bit run per cell, followed by the 128-bit residual tests and 512-bit spin repeat.
 - Leakage under other release budgets. We chose 4 s by hand and measured honest use of it, not the leakage trade-off.

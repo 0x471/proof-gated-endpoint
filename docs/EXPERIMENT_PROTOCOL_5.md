@@ -38,3 +38,7 @@ python3 observer/pcap_trace.py runs/p8/frozen.pcap > runs/p8/frozen.pcap.summary
 Each run takes about 35 minutes (512 answers at 4 s).
 
 ## Notes before the first run
+
+## Outcome
+
+Not run. Protocol 8 was made optional on 19 Nov in favour of the FlashProve work and cut on 23 Nov; only its bits were drawn, and no run data exist (noted 23 Nov).

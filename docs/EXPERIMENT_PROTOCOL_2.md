@@ -23,6 +23,8 @@ Written before collecting the data (2 Nov 2026). Any analysis not listed here is
 
 **Secondary** (reported, not decisive): mean difference with its permutation p (`--perms 20000`), and mutual information with 4 bins (`observer/estimate.py`).
 
+**Outcome (noted 23 Nov):** not run. It needed a display cable for boot debugging on the Pi and was cut from the plan; no data exist.
+
 ## Protocol 3: what does the failure cap cost, and how does it compare with halting?
 
 **Question.** For the failure-position code (one chosen failure per 16 answers), how many planted bits get out and how many answers stay available, with no cap, two cap settings, and a halt at the first failure (Yogi's "block" option)? Do the replies match the reference model exactly?
