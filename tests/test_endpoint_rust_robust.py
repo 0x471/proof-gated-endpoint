@@ -300,3 +300,32 @@ def test_fixed_release_with_spin_is_on_time(rust_bin, tiny_bundle, tmp_path):  #
     # Measured from the client, so admission comes after sending: never early means late >= 0.
     assert late[0] >= 0
     assert statistics.median(late) < 1.0 and late[int(0.9 * len(late))] < 1.5, late
+
+
+@pytest.mark.skipif(not os.environ.get("PGE_TIMING"), reason="timing check; set PGE_TIMING=1 on a quiet machine")
+def test_fixed_release_sends_silent_and_rejected_failures_alike(rust_bin, tiny_bundle, tmp_path):  # noqa: F811
+    # K58, found by review on 23 Nov: a deadline used to be decided after the release time and sent
+    # without the spin, so a silent server's `unavailable` left later than a rejected one.
+    async def go():
+        extra = ["--release", "fixed", "--deadline", "0.5", "--spin-ms", "5"]
+        proc, port, logpath, upstream, server = await start(rust_bin, tiny_bundle, tmp_path / "rs", extra)
+        wire = Wire.for_spec(tiny_bundle.spec)
+        try:
+            for cid in range(20):
+                server.mode = "drop" if cid % 2 else "tamper_output"
+                reply, _ = await ask(port, wire, cid + 1)
+                assert not reply["ok"]
+            done = lambda r: sum(x.get("result") in ("deadline", "reject") for x in r) >= 20  # noqa: E731
+            records = await log_records(logpath, done)
+        finally:
+            await stop(proc, upstream, server)
+        late = {}
+        for r in records:
+            if r.get("result") in ("deadline", "reject"):
+                late.setdefault(r["result"], []).append((r["trace"]["sent"] - r["trace"]["target"]) / 1e6)
+        return late
+    late = asyncio.run(go())
+    assert len(late["deadline"]) == len(late["reject"]) == 10
+    # On the endpoint's own clock; before the fix deadlines were about a millisecond later.
+    md, mr = statistics.median(late["deadline"]), statistics.median(late["reject"])
+    assert md < 0.5 and mr < 0.5 and abs(md - mr) < 0.25, f"median lateness: deadline {md:.3f} ms, reject {mr:.3f} ms"
