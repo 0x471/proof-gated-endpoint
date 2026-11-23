@@ -80,8 +80,9 @@ def strips(x0, x1, top, rows, lo, hi, row_h=34):
             m = statistics.median(values)
             body.append(f'<line x1="{scale(m):.1f}" y1="{y + 2}" x2="{scale(m):.1f}" y2="{y + row_h - 2}" '
                         f'stroke="{INK}" stroke-width="2"/>')
-            over = sum(v > hi for v in values)
-            note = f"n {len(values)}, median {m:.3g}" + (f"; {over} beyond the axis" if over else "")
+            over, under = sum(v > hi for v in values), sum(v < lo for v in values)
+            note = (f"n {len(values)}, median {m:.3g}" + (f"; {over} beyond the axis" if over else "")
+                    + (f"; {under} below the axis" if under else ""))
             body.append(text(x1 + 8, y + row_h / 2 + 4, note, 11, "start", MUTED))
     return body
 
@@ -95,9 +96,18 @@ def order_to_failure(p10: Path) -> str:
         bits = (p10 / f"{arm}.bits").read_text().strip()
         return [(traces[2 * k], traces[2 * k + 1], results, bits[k]) for k in range(len(traces) // 2)]
 
+    def first(arm_pairs, bit, outcome):
+        """The first pair with this bit whose replies were what its title says (answer order included)."""
+        for a, b, results, k in arm_pairs:
+            first_answered = "a" if a["answer"] < b["answer"] else "b"
+            if (bit is None or k == bit) and (results[a["cid"]], results[b["cid"]]) == outcome \
+                    and (bit is None or first_answered == ("a" if bit == "0" else "b")):
+                return a, b, results, k
+        raise ValueError(f"no pair with bit {bit} and outcome {outcome}")
+
     tight = pairs("p10_orderfail")
-    chosen = [next(p for p in tight if p[3] == "0"), next(p for p in tight if p[3] == "1"),
-              pairs("p10_orderfail_wide")[0]]
+    chosen = [first(tight, "0", ("accept", "deadline")), first(tight, "1", ("deadline", "accept")),
+              first(pairs("p10_orderfail_wide"), None, ("accept", "accept"))]
     titles = ["Deadline 7.5 s, bit 0: the server sends answer 1 first, so request 2 runs out of time",
               "Deadline 7.5 s, bit 1: the server sends answer 2 first, so request 1 runs out of time",
               "Deadline 12 s (control): both checks fit, whatever the order"]
@@ -156,9 +166,16 @@ def protocol10_arms(p10: Path) -> str:
     for i, (arm, label) in enumerate(arms):
         counts = {}
         for r in jsonl(p10 / f"{arm}.endpoint.jsonl"):
-            if r.get("result") in dict((k, 0) for k, _, _ in kinds):
-                counts[r["result"]] = counts.get(r["result"], 0) + 1
+            res = r.get("result")
+            if res is None or res in ("start", "cap_tripped"):  # events, not replies
+                continue
+            if res not in {k for k, _, _ in kinds}:
+                raise ValueError(f"{arm}: result {res!r} has no bar; add it rather than drop it")
+            counts[res] = counts.get(res, 0) + 1
         total = sum(counts.values())
+        replies = len(jsonl(p10 / f"{arm}.trace.jsonl"))
+        if total != replies:
+            raise ValueError(f"{arm}: {total} reply results in the endpoint log for {replies} replies")
         y = top + i * (bar + 18)
         body.append(text(x0 - 8, y + bar / 2 + 4, label, 12, "end"))
         x = x0
@@ -171,7 +188,7 @@ def protocol10_arms(p10: Path) -> str:
                     body.append(text(x + w / 2, y + bar / 2 + 4, str(n), 11, "middle", "white", "bold"))
             x += w
         a = analysis.get(arm, {})
-        if arm == "p10_orderfail_wide":
+        if arm == "p10_orderfail_wide" and a.get("replies_ok") == a.get("replies"):
             note = "no failures, nothing to read"
         elif "decoded_right" in a and arm != "p10_order":
             note = f"{a['decoded_right']} of {a['bits']} bits read" + (f", {a['erased']} erased" if a.get("erased") else "")

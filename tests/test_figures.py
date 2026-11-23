@@ -21,6 +21,8 @@ def test_strips_count_every_value_and_those_beyond_the_axis():
     body = "".join(figures.strips(100, 300, 0, [("row", [0.1, 0.2, 5.0], "#000")], 0, 1))
     assert body.count("<circle") == 3
     assert "n 3, median 0.2; 1 beyond the axis" in body
+    low = "".join(figures.strips(100, 300, 0, [("row", [-0.5, 0.2, 0.3], "#000")], 0, 1))
+    assert "n 3, median 0.2; 1 below the axis" in low
 
 
 @pytest.mark.skipif(not all(p.exists() for p in RUNS.values()), reason="needs the local protocol 9-11 runs")

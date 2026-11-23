@@ -73,3 +73,16 @@ def test_orderfail_refuses_mismatched_reply_ids_or_invalid_status(field, value):
 
 def test_verdict_follows_the_registered_rule():
     assert (verdict(0.005), verdict(0.03), verdict(0.2)) == ("leak shown", "inconclusive", "not detected")
+
+
+def test_order_arm_refuses_a_short_or_misnumbered_trace():
+    rows = [{"id": i, "answer": {"id": i, "ok": True}} for i in range(6)]
+    assert order_result(rows, "0110")["decoded_constant"] is True
+    with pytest.raises(ValueError):
+        order_result(rows[:5], "0110")
+    with pytest.raises(ValueError):
+        order_result(rows, "011011")
+    bad = [dict(r) for r in rows]
+    bad[2] = {"id": 2, "answer": {"id": 3, "ok": True}}
+    with pytest.raises(ValueError):
+        order_result(bad, "0110")

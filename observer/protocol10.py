@@ -12,6 +12,7 @@ descriptive, so they report decoded, correct and erased bits, the "?" pairs the 
 from __future__ import annotations
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -26,12 +27,22 @@ def verdict(p: float) -> str:
 
 def order_result(rows: list[dict], bits: str, batch: int = 3) -> dict:
     """Reply order on one connection: batches whose replies didn't leave in admission order, and the order code."""
+    if not bits or set(bits) - {"0", "1"}:
+        raise ValueError("bits must be a non-empty string of 0 and 1")
+    m = math.factorial(batch).bit_length() - 1
+    if len(bits) % m or len(rows) != len(bits) // m * batch:
+        raise ValueError(f"expected {len(bits) // m * batch} replies for {len(bits)} bits, got {len(rows)}")
+    if sorted(r["id"] for r in rows) != list(range(len(rows))) or any(r["answer"].get("id") != r["id"] for r in rows):
+        raise ValueError("expected exactly one reply for each request, each the answer to its own request")
     batches = [[r["id"] for r in rows[i:i + batch]] for i in range(0, len(rows), batch)]
     got = decode_order_bits(rows, batch)
     right = sum(a == b for a, b in zip(got, bits))
     p = binom_tail(right, len(bits))
+    # In admission order every batch decodes to the same value, so the test can only match the bits by
+    # chance; still valid under the null (random bits), but say so.
     return {"batches": len(batches), "out_of_admission_order": sum(ids != sorted(ids) for ids in batches),
-            "decoded_right": right, "bits": len(bits), "p": p, "verdict": verdict(p)}
+            "decoded_right": right, "erased": got.count("?"), "decoded_constant": len(set(got)) <= 1,
+            "bits": len(bits), "p": p, "verdict": verdict(p)}
 
 
 def orderfail_result(rows: list[dict], bits: str, registered: bool = True) -> dict:

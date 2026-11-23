@@ -80,3 +80,19 @@ def test_a_capture_started_mid_connection_needs_partial():
     summary, trace = analyse(capture(pkts), partial=True)
     assert summary["replies_to_uncaptured_requests"] == 1 and summary["replies"] == 1
     assert [r["elapsed_ms"] for r in trace] == [4000.0]
+
+
+def test_counts_requests_that_got_no_reply():
+    r0, r1 = frame(WIRE.encode_request(0, X)), frame(WIRE.encode_request(1, X))
+    a0 = frame(WIRE.reply_ok(0, [[1.0, 2.0, 3.0]]))
+    pkts = [packet(10.0, False, 1000, r0), packet(14.0, True, 7000, a0), packet(15.0, False, 1000 + len(r0), r1)]
+    summary, trace = analyse(capture(pkts))
+    assert summary["requests_without_reply"] == 1 and len(trace) == 1
+
+
+def test_refuses_replies_on_a_connection_whose_requests_were_not_captured():
+    a0 = frame(WIRE.reply_ok(0, [[1.0, 2.0, 3.0]]))
+    with pytest.raises(ValueError):
+        analyse(capture([packet(14.0, True, 7000, a0)]))
+    summary, trace = analyse(capture([packet(14.0, True, 7000, a0)]), partial=True)
+    assert summary["replies_to_uncaptured_requests"] == 1 and trace == []

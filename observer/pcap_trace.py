@@ -117,16 +117,16 @@ def analyse(data: bytes, port: int = 8700, partial: bool = False) -> tuple[dict,
             if s.add(t, seq, payload):
                 out_sizes[len(payload)] += 1
                 per_reply_packets[len(s.frames) - before] += 1
-    rows, unmatched = [], 0
-    for (conn, inbound), s in list(streams.items()):
-        if not inbound:
-            continue
-        sent = {}
-        for t, body in s.frames:
+    rows, unmatched, unanswered = [], 0, 0
+    # Every connection seen in either direction, so replies on a connection whose requests weren't
+    # captured are refused (or counted with partial) rather than skipped.
+    for conn in sorted({c for c, _ in streams}, key=repr):
+        sent, answered = {}, set()
+        for t, body in streams[(conn, True)].frames if (conn, True) in streams else []:
             if body[:1] != b"\x01" or len(body) < 9:
                 raise ValueError("a client frame that isn't a request")
             sent.setdefault(struct.unpack(">Q", body[1:9])[0], t)
-        for t, body in streams[(conn, False)].frames:
+        for t, body in streams[(conn, False)].frames if (conn, False) in streams else []:
             if body[:1] != b"\x04" or len(body) < 10:
                 raise ValueError("an endpoint frame that isn't a reply")
             rid = struct.unpack(">Q", body[1:9])[0]
@@ -137,13 +137,16 @@ def analyse(data: bytes, port: int = 8700, partial: bool = False) -> tuple[dict,
                 raise ValueError(f"a reply for id {rid}, which wasn't requested on that connection")
             rows.append({"sent": sent[rid], "conn": conn, "rid": rid, "elapsed_ms": round((t - sent[rid]) * 1000, 3),
                          "ok": body[9] == 0})
+            answered.add(rid)
+        unanswered += len(set(sent) - answered)
     rows.sort(key=lambda r: r["sent"])
     trace = [{"id": i, "elapsed_ms": r["elapsed_ms"], "answer": {"id": i, "ok": r["ok"]}} for i, r in enumerate(rows)]
     summary = {"connections": len({c for c, _ in streams}), "replies": len(rows),
                "reply_payload_bytes": dict(sorted(out_sizes.items())),
                "frames_completed_per_payload_packet": dict(sorted(per_reply_packets.items())),
                "tcp_flags_from_endpoint": {f"0x{k:02x}": v for k, v in sorted(flags_seen.items())},
-               "ttl_from_endpoint": dict(sorted(ttls.items())), "distinct_windows_from_endpoint": len(windows)}
+               "ttl_from_endpoint": dict(sorted(ttls.items())), "distinct_windows_from_endpoint": len(windows),
+               "requests_without_reply": unanswered}
     if partial:
         summary["replies_to_uncaptured_requests"] = unmatched
     return summary, trace
@@ -157,6 +160,10 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--partial", action="store_true", help="the capture started mid-connection")
     a = ap.parse_args(argv)
     summary, trace = analyse(open(a.capture, "rb").read(), a.port, a.partial)
+    if a.trace and summary["requests_without_reply"]:
+        # Trace ids are renumbered replies, so a missing reply would shift every later label.
+        print(f"warning: {summary['requests_without_reply']} captured requests have no captured reply; "
+              "check the trace's length against the bits before decoding", file=sys.stderr)
     if a.trace:
         with open(a.trace, "w") as f:
             f.writelines(json.dumps(r) + "\n" for r in trace)
