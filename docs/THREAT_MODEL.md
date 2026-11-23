@@ -43,7 +43,7 @@ outside clients (A3)  |  device  |  AI server (A1, A2)
 - The SRS file is the pinned one, and the ceremony behind it was sound. A pin proves byte identity only.
 - The pinned vk and settings were built from an honest, complete circuit for the claimed model, on a build machine that wasn't compromised. The device can check that a proof matches the vk, not that the vk constrains what we think it does.
 - The EZKL CLI binary matches its pinned release digest; that trusts zkonduit's release process.
-- **Complete mediation:** every path from the AI server to the outside crosses the endpoint. In v0 this is not enforced: the stock OS has SSH, mDNS, Wi-Fi and its own outbound traffic, and nothing stops the server from having another route out. The v1 image (two wired ports, nothing forwarded, no other services) is the first version where this can be claimed, and it has to be tested from both sides.
+- **Complete mediation:** every path from the AI server to the outside crosses the endpoint. In v0 this is not enforced: the stock OS has SSH, mDNS, Wi-Fi and its own outbound traffic, and nothing stops the server from having another route out. The v1 image (nothing forwarded, no other services) shares one wired port between the server and the outside, so it still can't claim this; a second wired port is planned for v2, and the claim has to be tested from both sides.
 - **Logs:** where the log goes and who reads it is not yet defined. If an outsider can read it, the log is an output channel (section 6).
 - The proof binds the encoded request and the outputs (docs/BINDING_SPEC.md), with one pinned model and fixed parameters.
 - Physical access is out of scope (agreed with the mentor, 14 Oct): no power, EM, acoustic or thermal channels, no tampering.
@@ -66,7 +66,7 @@ For real LLMs, any freedom the proof doesn't pin (sampling seed, temperature, un
 
 ## 6. Side channels a compromised server controls
 
-Status as of 20 Oct in the last column. "Open" means the channel is not closed by any software version yet.
+Status as of 20 Oct in the last column; the current status of every channel is in `docs/ATTACKS.md`. "Open" means the channel is not closed by any software version yet.
 
 | Channel | How A1/A2 uses it | Planned defence (version) | v0 |
 |---|---|---|---|
@@ -92,7 +92,7 @@ Status as of 20 Oct in the last column. "Open" means the channel is not closed b
 | Backdoored chips or firmware on the board (closed boot firmware, bootloader, network chips) | Supply chain (hardware) | Not covered: trusted. The image loads no kernel modules and ships no Wi-Fi firmware, and secure boot (v2) only ensures that our image is the one that runs. A backdoored endpoint would let everything out, so a real deployment needs hardware that can be audited, or two endpoints from different vendors in series (design only) |
 | Make the device unreliable until operators bypass it | Availability | Failures are logged and counted; nothing yet makes a bypass visible |
 | Malformed or oversized frames | Parser | Fixed-size binary frames (v1 software); re-encoding an accepted frame gives the same bytes (fuzzed, including split streams, in `tests/test_protocol.py`) |
-| Exploit the verifier or the network stack | Device software | The verifier runs with Rayon set to one thread and per-process limits (memory on Linux, CPU, no file growth, few files; v1 software); since 2 Nov the checker child also runs under a system-call filter (it can't open files or sockets or start programs); the minimal image and a separate verifier user come with the v1 image |
+| Exploit the verifier or the network stack | Device software | The verifier runs with Rayon set to one thread and per-process limits (memory on Linux, CPU, no file growth, few files; v1 software); since 2 Nov the checker child also runs under a system-call filter (it can't open files or sockets or start programs); the minimal image came with v1; a separate user for the verifier is not built (the checker runs as the endpoint's user) |
 | Swap the bundle on disk | Bundle | Pins checked at load and before every check; same-user swap between check and use still possible |
 | Change the device's software | Boot chain | Not addressed in v0; secure boot in v2 |
 | Persuade an operator to approve a bad update or model (Gigurtsis 5.2.2, 5.6.8) | Update process | Not addressed in v0; separate keys and 2-of-3 update signing in v2 |
