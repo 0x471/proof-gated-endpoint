@@ -9,7 +9,7 @@
 | Reply order | Leaks | Tested ordering code blocked: replies follow question order | A slow reply delays later ones |
 | Reply timing | Leaks | Much reduced. Fixed release prevents early replies; a small trace remained without spin, read by a trained decoder. With spin, two 512-answer tests were inconclusive on stock OS and one found nothing on the stripped image | 4.0 s per answer instead of about 0.8 s |
 | Chosen failures | Leaks | Cap: 8 of 32 planted bits read by the registered decoder, 16 by one that knows the cap's rule (exploratory, 23 Nov), instead of 32/32. Stopping at the first failure: where it stopped stays readable, here the first 4 of 32 bits (at most 7.0 bits, once); pre-registered, 2 Nov | Cap: 54 of 128 answers ok instead of 120 during continued failures; an honest server lost none in one 128-answer run. Stopping answers nothing after the first failure |
-| FlashProve: reply timing | Leaks: arrival release, positive control decoded | Fixed release with no check running at the release: a 1 s timing code not detected at 512 replies, one boot, laptop not idle, sensitivity unknown (protocol 9) | Every reply waits the deadline of 10 s |
+| FlashProve: reply timing | Leaks: arrival release, positive control decoded | Fixed release with no check running at the release: a 1 s timing code not detected at 512 replies, one boot, laptop not idle (protocol 9); on that run's own noise the decoder catches a 0.2 ms shift in 97 % of draws (exploratory) | Every reply waits the deadline of 10 s |
 | FlashProve: order turned into failures | Not applicable | Leaks with every proof valid: when two answers wait and the deadline fits one check, answer order picks the failing request, 128 of 128 bits (protocol 10). A deadline that fits both checks: nothing decoded. Cap: 54 bits per 256 requests | A deadline that fits every waiting check (12 instead of 7.5 s for pairs), or one pending question: 128 of 256 turned away |
 | FlashProve: load near a release | Not applicable | Leaks: a check started about 1 s before another reply's release delayed it by about 0.21 ms on the endpoint's clock, and a client decoded the code (null p 0.0005, protocol 11, laptop not idle). Protocol 12 repeats it with a defence | Not measured |
 | Failure cause in the release time | Not applicable | Visible in the endpoint's own trace, found 23 Nov in earlier logs (no decoder run): a reply whose check ran out of time left about 0.5-2 ms after its release time, a rejected or accepted one about 0.1 ms, though every failure reads `unavailable`. Fixed in software, not yet on the Pi | 5 ms less checking time |
@@ -159,7 +159,7 @@ The device runs a static 64-bit ARM CI binary, without Python or the EZKL CLI. T
 | Leak matrix (arrival and fixed release, the bits in the next section) | same as the Python endpoint: timing leaks 16/16 under arrival release; order blocked; failure position leaks 16/16 under both |
 | Failure cap on (W = 64, F = 1, C = 64; fixed release, 64 answers) | all 64 replies match `observer/cap_model.py`; 4 of 16 planted bits got out to the block decoder, 8 to one that knows the cap's rule (16/16 without the cap); 18 of 64 answers ok (60 of 64 without it) |
 | Three connections at once (arrival and fixed, honest and order code) | all answers ok; the order code decoded to a constant |
-| 5 ms spin, 512 answers, the same pre-registered protocol | inconclusive again: held-out decoder 0.44 / 0.48 errors, p = 0.0325; received 0.8-2.8 ms after the release time |
+| 5 ms spin, 512 answers, the same pre-registered protocol | inconclusive again: held-out decoder 0.44 / 0.48 errors, p = 0.0325; honest control 0.55 / 0.54, p = 0.95; received 0.8-2.8 ms after the release time |
 
 <details><summary>Why Rust was initially slower</summary>
 
@@ -465,7 +465,7 @@ The chosen order reached the observer across connections under immediate release
 
 ### Load and several clients on the hardened image (2 Nov, protocols 4 and 5)
 
-Could overlapping proof checks or concurrent clients shift releases? One overlapping check was not detected; the three-client timing test was inconclusive. Every answer in every run was accepted.
+Could overlapping proof checks or concurrent clients shift releases? One overlapping check was not detected, by a test that couldn't see shifts below about 1 ms (see below); the three-client timing test was inconclusive. Every answer in every run was accepted.
 
 Both tests were pre-registered in `docs/EXPERIMENT_PROTOCOL_2.md`. They used image `aa289680...`, fixed release 4 s, 5 ms spin and an idle laptop.
 
@@ -477,6 +477,8 @@ Both tests were pre-registered in `docs/EXPERIMENT_PROTOCOL_2.md`. They used ima
 <!-- ANCHOR_END: load-and-clients -->
 
 Protocol 4 does not cover stacked checks across one release, flooding, or forcing checker and event loop onto one core.
+
+**Protocol 4's schedule made it insensitive (exploratory, 24 Nov).** The client sent a request every second against a 4 s deadline, so in both arms each new request reached the endpoint at about the moment another reply was due out (both one network delay after a whole second of the schedule). Its replies spread ten to twenty times as much as the other image runs (robust spread 1.9 ms in both arms; [the timing-limits table](#what-the-timing-data-can-rule-out-3-nov-analysis-of-earlier-runs)). On its zero-bit control's noise (`observer/sensitivity.py`, 256 replies, 200 draws), the registered decoder caught a 0.2 ms shift in 2 draws, no more than with no shift (2), a 0.5 ms shift in 25 (12.5 %), 1 ms in 109 (54.5 %) and 2 ms in all 200. So its "not detected" says nothing about shifts below about 1 ms, including one the size protocol 11 found. Protocol 11's 7 s period against a 10 s deadline avoids the overlap.
 
 <details><summary>Missing captures and the pre-run server fix</summary>
 
@@ -615,6 +617,21 @@ Registered before any data. One boot; a positive control, then 512 timing-code r
 <!-- ANCHOR_END: protocol-9 -->
 
 With the checker idle at the release, the registered decoder did not detect the 1 s code at 512 replies, and the endpoint's secondary test detected no difference in release lateness. Neither result establishes equal timing distributions or bounds smaller shifts or other decoders. The pilot's simulated sensitivity assumed an idle laptop and doesn't apply here (see the note above).
+
+**How large a shift the decoder would have caught (exploratory, 24 Nov, chosen after the run).** `observer/sensitivity.py` adds a shift to the reply times of the honest blocks (`p9_H1` + `p9_H2`, 512 replies, so the noise is this run's, busy laptop included). It does this for the replies of a fresh random half, then runs the registered held-out decoder with its own refitting null. The tool reproduces the registered decoder's errors exactly (`tests/test_sensitivity.py`). Block medians: T1 and T2 within 0.02 ms of each other, so no drift between the code blocks; with block-median-centred times the decoder gives the same 0.49 (null p 0.54).
+
+<!-- ANCHOR: protocol-9-sensitivity -->
+| Shift added to the replies labelled 1 | Detected (null p < 0.01), of 200 draws |
+|---|---|
+| none | 1 (0.5 %) |
+| 0.05 ms | 21 (10.5 %) |
+| 0.1 ms | 142 (71 %) |
+| 0.2 ms | 193 (96.5 %) |
+| 0.3 ms | 198 (99 %) |
+| 0.5 ms or more | 200 (100 %) |
+<!-- ANCHOR_END: protocol-9-sensitivity -->
+
+So with no check running at a release, any client-visible shift that the 1 s code left was most likely below about 0.1-0.2 ms in this run, if it acted as an additive shift; a residue of another shape isn't covered. Protocol 11's 0.21 ms on the endpoint's clock is on that scale.
 
 ### Reply order and order to failure (21 Nov, protocol 10)
 
