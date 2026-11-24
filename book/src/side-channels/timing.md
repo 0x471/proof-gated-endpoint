@@ -32,69 +32,17 @@ The server's answer can't move that target: it is set before the answer exists. 
 
 If checking has not finished by the deadline (with spin, the deadline minus the spin, so that every reply leaves the same way), the reply becomes `unavailable`: the [failure channel](failures.md). An `ok` decided before the deadline stays `ok` if fixed release runs late, unless a halt or cap overrides it.
 
+Just before a release the endpoint stops sleeping and watches the clock for a few milliseconds, a short busy-wait called [spin](#what-spin-means), so that waking late from sleep doesn't move the reply.
+
 The endpoint does not compute "4 s minus the verification time". At admission it records an absolute target on a monotonic clock, which is unaffected by changes to wall-clock time.
 
 ![Admission fixes the release target; a checked answer or unavailable leaves no earlier than that target](../diagrams/fixed-release.svg)
 
 The cost: every admitted reply waits the full budget, even when the answer was ready much sooner. The budget must allow honest proving, transport and checking, or honest answers fail. A slower prover needs a longer budget.
 
-## Why not a random delay?
-
-A natural idea is to add a random wait, say between one and three seconds, to drown the server's delay in noise. We modelled this (`observer/sleep_vs_fixed.py`; a model, not a device run).
-
-Suppose the server uses equally likely bits and delays only the 1-bits by d. The endpoint adds an independent, uniform random wait between 0 and R, with no other noise. When d is between 0 and R, replies in the overlapping windows reveal nothing; replies outside the overlap reveal the bit. The average information is d/R bits per answer, reaching one bit when the windows no longer overlap.
-
-That exact result belongs to this model. Extra independent noise can reduce the information, and other delay distributions need their own analysis. Random waiting does not by itself remove the server's timing choice.
-
-Every random-wait configuration in the table still showed a signal; ideal fixed release, by construction of the model, did not. A smaller follow-up simulation did not detect some of the random-wait signals. Both setups are in [Measurements](../results.md#random-sleeps-instead-of-a-fixed-release-time-a-model-2-nov).
-
-{{#include ../results.md:random-sleeps}}
-
-Ideal fixed release removes this delay choice when the answer is ready before the target. The device's clock scheduling is less simple, as the next experiment shows.
-
-## The leftover trace
-
-Fixed release stopped the simple decoder for our one-second code, but with more answers a trained decoder still read it:
-
-{{#include ../results.md:no-spin-trace}}
-
-The reply targets were fixed, but observed times differed. Our leading explanation concerns how the processor acts on those targets. It is not proven:
-
-- For a 1, the server answered a second later, so the endpoint finished checking that proof later. When the release time came, the processor had idled for a second less.
-- For a 0, the server answered early, so the processor had idled longer. It may have entered a deeper rest and taken longer to wake.
-
-A second possibility is that processor speed changed with load. Neither mechanism was isolated by these runs, so neither is an established cause.
-
-## What "spin" means
-
-A program can wait for a moment in two ways:
-
-- **Sleep:** ask the operating system to wake it at the target time. Waking can be late.
-- **Spin:** stay awake and check the clock in a loop until the target time. This avoids a sleep wake-up, but consumes processor time and can still be interrupted.
-
-Our endpoint aims to wake 5 ms before release, then spins for at most 5 ms. A late wake-up shortens or skips that spin. The loop allows at most one spin per callback, so this is not a promise to spin before every reply under load.
-
-Spin might reduce dependence on the processor's earlier state. The runs below do not establish that it caused the difference: they were taken on different days.
-
-{{#include ../results.md:spin-verdict}}
-
-## Load and several users
-
-A server could also try to delay releases indirectly: time its answers so that a proof check runs exactly when another reply is due, or exploit several users at once. Two registered tests looked at this on the stripped image:
-
-{{#include ../results.md:load-and-clients}}
-
-Each was one run with one control. Stacked proof checks, floods and competing work on the same core were not tested. Packet captures were not taken. Protocol 4's schedule also put each new request on another reply's release, which made it blind to shifts the size protocol 11 later found ([why](../results.md#load-and-several-clients-on-the-hardened-image-2-nov-protocols-4-and-5)).
-
-A longer three-user test with six times the answers (protocol 6) was also inconclusive:
-
-{{#include ../results.md:clients-p6}}
-
-Two inconclusive results fit a very small trace with several users, or chance; a larger test or a better design is needed to tell. The run's disturbances are on [Measurements](../results.md#three-clients-with-six-times-the-answers-4-nov-protocol-6).
-
 ## With FlashProve: an idle checker and a busy one
 
-Protocols 9 and 11 asked the timing questions again with FlashProve's large proofs, on the Pi's stock card ([setup](../results.md#flashprove-on-the-pi-19-21-nov)).
+The latest timing tests, protocols 9 and 11, used FlashProve's large proofs on the Pi's stock card ([setup](../results.md#flashprove-on-the-pi-19-21-nov)). The earlier tests with the toy model are [further down](#earlier-tests-with-the-toy-model).
 
 With no check running at the release, the timing code wasn't detected at 512 replies (protocol 9):
 
@@ -130,6 +78,64 @@ Fixed release promises that every reply leaves at its target. The code kept that
 {{#include ../results.md:failure-cause-timing}}
 
 A server that chooses between sending a bad proof and letting a check run out of time can therefore add a second symbol to each failure. Since 23 Nov every answer must be decided before the busy-wait starts, so every reply leaves the same way (K58). The fix is tested in software and in a Linux VM; the Pi experiments used the earlier binary.
+
+## Earlier tests with the toy model
+
+These ran in October and early November with EZKL's toy model, whose checks take a small part of the release budget. They shaped the defence above: the leftover trace is why the endpoint spins before each release, though these runs don't show that spin removed it.
+
+### The leftover trace
+
+Fixed release stopped the simple decoder for our one-second code, but with more answers a trained decoder still read it:
+
+{{#include ../results.md:no-spin-trace}}
+
+The reply targets were fixed, but observed times differed. Our leading explanation concerns how the processor acts on those targets. It is not proven:
+
+- For a 1, the server answered a second later, so the endpoint finished checking that proof later. When the release time came, the processor had idled for a second less.
+- For a 0, the server answered early, so the processor had idled longer. It may have entered a deeper rest and taken longer to wake.
+
+A second possibility is that processor speed changed with load. Neither mechanism was isolated by these runs, so neither is an established cause.
+
+### What "spin" means
+
+A program can wait for a moment in two ways:
+
+- **Sleep:** ask the operating system to wake it at the target time. Waking can be late.
+- **Spin:** stay awake and check the clock in a loop until the target time. This avoids a sleep wake-up, but consumes processor time and can still be interrupted.
+
+Our endpoint aims to wake 5 ms before release, then spins for at most 5 ms. A late wake-up shortens or skips that spin. The loop allows at most one spin per callback, so this is not a promise to spin before every reply under load.
+
+Spin might reduce dependence on the processor's earlier state. The runs below do not establish that it caused the difference: they were taken on different days.
+
+{{#include ../results.md:spin-verdict}}
+
+### Load and several users
+
+A server could also try to delay releases indirectly: time its answers so that a proof check runs exactly when another reply is due, or exploit several users at once. Two registered tests looked at this on the stripped image:
+
+{{#include ../results.md:load-and-clients}}
+
+Each was one run with one control. Stacked proof checks, floods and competing work on the same core were not tested. Packet captures were not taken. Protocol 4's schedule also put each new request on another reply's release, which made it blind to shifts the size protocol 11 later found ([why](../results.md#load-and-several-clients-on-the-hardened-image-2-nov-protocols-4-and-5)).
+
+A longer three-user test with six times the answers (protocol 6) was also inconclusive:
+
+{{#include ../results.md:clients-p6}}
+
+Two inconclusive results fit a very small trace with several users, or chance; a larger test or a better design is needed to tell. The run's disturbances are on [Measurements](../results.md#three-clients-with-six-times-the-answers-4-nov-protocol-6).
+
+## Why not a random delay?
+
+A natural idea is to add a random wait, say between one and three seconds, to drown the server's delay in noise. We modelled this (`observer/sleep_vs_fixed.py`; a model, not a device run).
+
+Suppose the server uses equally likely bits and delays only the 1-bits by d. The endpoint adds an independent, uniform random wait between 0 and R, with no other noise. When d is between 0 and R, replies in the overlapping windows reveal nothing; replies outside the overlap reveal the bit. The average information is d/R bits per answer, reaching one bit when the windows no longer overlap.
+
+That exact result belongs to this model. Extra independent noise can reduce the information, and other delay distributions need their own analysis. Random waiting does not by itself remove the server's timing choice.
+
+Every random-wait configuration in the table still showed a signal; ideal fixed release, by construction of the model, did not. A smaller follow-up simulation did not detect some of the random-wait signals. Both setups are in [Measurements](../results.md#random-sleeps-instead-of-a-fixed-release-time-a-model-2-nov).
+
+{{#include ../results.md:random-sleeps}}
+
+Ideal fixed release removes this delay choice when the answer is ready before the target. The device's clock scheduling is less simple, as [the leftover trace](#the-leftover-trace) shows.
 
 ## Why measurements cannot prove timing is safe
 

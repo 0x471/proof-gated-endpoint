@@ -33,7 +33,8 @@ The proofs are real: every check ran the real verifier on a genuine proof. What'
 
 ## Read next
 
-- **In five minutes:** this page, [What the evidence covers](evidence-scope.md) and [What a hacked server can still leak](leakage.md).
+- **In five minutes:** this page.
+- **In fifteen minutes:** add [What the evidence covers](evidence-scope.md) and [What a hacked server can still leak](leakage.md).
 - **How it's built:** [How the endpoint works](tour.md) and [How hard it is to attack](hardening.md).
 - **The evidence:** [Measurements](results.md), the [attack catalogue](attacks.md) and [Limitations](limitations.md).
 - **To reproduce it:** [Reproduce](reproduce.md), the [repository map](repo-map.md) and the [glossary](glossary.md).
