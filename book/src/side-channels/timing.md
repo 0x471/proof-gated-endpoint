@@ -2,7 +2,7 @@
 
 > **In short**
 > - The server can answer fast or slow on purpose; reply times then carry bits. Fixed release gives every reply a public target and stops early replies.
-> - With no check running at a release, our registered decoders found no reliable trace, and the FlashProve test was sensitive enough to see a shift the size the load test later found.
+> - With no check timed to hit a release, no registered test showed a leak, though four were inconclusive. The FlashProve test was sensitive enough to see a shift the size the load test later found.
 > - The server still shapes the load: a check running near a release delayed it enough for a client to read, and how long a check runs follows where the server breaks its proof.
 > - A failure's cause used to show in its release time; that is fixed in software. Measurements can't prove a timing channel is gone.
 

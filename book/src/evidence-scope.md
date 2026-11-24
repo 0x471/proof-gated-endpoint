@@ -21,10 +21,10 @@
 | Finding | What it rests on | For a real model |
 |---|---|---|
 | Content is locked; the update rules hold | The endpoint builds the statement itself; the proof system is sound | Yes, for exact-match decoding. A model that samples gives the server a choice of answer, which we didn't measure ([Choosing among valid answers](side-channels/answer-choice.md)) |
-| Order turns into failures | One checker; a check's time against the deadline | Yes, and more easily: a full-size check takes far longer than the small one |
+| Order turns into failures | One checker; a check's time against the deadline | Yes, and more easily: on a laptop VM a full-size check alone took longer than the whole deadline used on the Pi |
 | The start-up rule (pending questions × check limit + arrival time within the deadline) | Arithmetic on the queue | Yes, with the real check limit |
 | The failure cause showed in the release time (K58) | The endpoint's release code | Yes; it doesn't depend on the proof. Fixed in software |
-| A check's length depends on what's wrong with the proof | Where the verifier first finds the fault | Yes, and more widely: on FlashProve's genuine full-size proof (in a VM, since the Pi can't hold it), a rejection took anything from a small fraction of an accepted check to nearly all of it, depending on where the proof was broken ([Measurements](results.md#flashprove-at-full-size-check-times-in-a-vm-24-nov)) |
+| A check's length depends on what's wrong with the proof | Where the verifier first finds the fault | Yes, and more widely: on FlashProve's genuine full-size proof (in a VM, since the Pi can't hold it), a rejection took anything from a small fraction of an accepted check to about as long as one, depending on where the proof was broken ([Measurements](results.md#flashprove-at-full-size-check-times-in-a-vm-24-nov)) |
 | Load near a release reached the client | The checker and the release sharing the Pi's processor | The mechanism, yes. The size, no: a full-size check needs more memory than this Pi has, and would load it differently |
 | Timing through fixed release | This device's release loop and noise | Device-specific; measure again on any other device |
 | The failure cap and halt | The cap's rule and counting | Yes; independent of the proof and the device |

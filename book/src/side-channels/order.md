@@ -71,7 +71,7 @@ Refuse to start unless max_pending x C + A <= D, where C is a time limit per che
 
 {{#include ../results.md:capacity-rule}}
 
-This is a design, not a tested defence. The endpoint has no per-check limit yet, and the rule hasn't been tested against a server that withholds, delays or spoils answers. At real-model size C is far longer: FlashProve's full-size check takes several times the Pi's small one ([Timing](timing.md#with-flashprove-an-idle-checker-and-a-busy-one)), so the same deadline fits fewer checks.
+This is a design, not a tested defence. The endpoint has no per-check limit yet, and the rule hasn't been tested against a server that withholds, delays or spoils answers. At real-model size C is far longer: in the laptop's VM a full-size check alone took longer than the deadline used on the Pi ([Measurements](../results.md#flashprove-at-full-size-check-times-in-a-vm-24-nov)), so that deadline fits none.
 
 ### Pricing instead of blocking
 
