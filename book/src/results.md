@@ -30,6 +30,30 @@ A fixed decoder tries to recover planted bits. "16/16" means it recovered every 
 
 [Leakage](leakage.md) explains the mechanisms. The [glossary](glossary.md) explains the statistical terms.
 
+## How to read this page, and every protocol at a glance
+
+This page is the project's lab record, in the order the work happened. It holds every measured number; the other pages include its tables. Start from the Summary above, or find a result through the register below. Each protocol was registered in the repository before its data. Analyses chosen after a run are marked exploratory and never decide.
+
+<!-- ANCHOR: protocol-register -->
+| Protocol | Date and system | Question | Registered verdict | Section |
+|---|---|---|---|---|
+| 1 | 20 Oct, stock OS (Python endpoint) | Does a 1 s timing code get through fixed release with a 5 ms spin? | inconclusive (p 0.041) | [What fixed release leaves](#what-fixed-release-leaves) |
+| 1, repeated | 29 Oct, stock OS (Rust); 30 Oct, stripped image | the same | Rust: inconclusive (p 0.0325); image: not detected (p 0.50) | [Rust](#did-the-rust-port-preserve-behaviour-and-improve-speed), [image](#did-the-stripped-image-remove-the-timing-trace) |
+| 2 | registered, never run | Does the residue depend on the CPU speed policy? | - | [What these results don't show](#what-these-results-dont-show) |
+| 3 | 2 Nov, stock OS | What do a failure cap and a halt leave of a failure code, and at what cost? | counts, no test: cap 8 of 32 bits (16 with a cap-aware decoder, exploratory); halt shows its stop position | [Failure cap versus stopping](#failure-cap-versus-stopping-2-nov-protocol-3) |
+| 4 | 2 Nov, hardened image | Does a check overlapping a release move it? | not detected (p 0.58), but insensitive below about 1 ms | [Load and several clients](#load-and-several-clients-on-the-hardened-image-2-nov-protocols-4-and-5) |
+| 5 | 2 Nov, hardened image | Does a timing code get through with three clients? | inconclusive (p 0.0175) | [Load and several clients](#load-and-several-clients-on-the-hardened-image-2-nov-protocols-4-and-5) |
+| 6 | 4 Nov, freeze candidate image | The same, with six times the answers | inconclusive (p 0.043) | [Three clients](#three-clients-with-six-times-the-answers-4-nov-protocol-6) |
+| 7 | 3 Nov, hardened image | Does giving the release loop its own CPU remove a trace? | not detected in either condition | [Its own CPU](#giving-the-release-loop-its-own-cpu-3-nov-protocol-7) |
+| 8 | registered, never run | The frozen image's timing | - | [What these results don't show](#what-these-results-dont-show) |
+| 9 | 21 Nov, stock card, FlashProve | Does a timing code get through fixed release with an idle checker? | not detected (p 0.55); the decoder catches a 0.2 ms shift in 96.5 % of draws (exploratory) | [Timing through fixed release](#timing-through-fixed-release-21-nov-protocol-9) |
+| 10 | 21 Nov, stock card, FlashProve | Does answer order leak, directly or through failures? | order: not detected (a constant); order to failure: leak shown, 128 of 128 bits | [Order and order to failure](#reply-order-and-order-to-failure-21-nov-protocol-10) |
+| 11 | 21 Nov, stock card, FlashProve | Does a check running near a release move it? | leak shown (null p 0.0005) | [Load near a release](#load-near-a-release-21-nov-protocol-11) |
+| 12 | registered 23 Nov; run planned 25 Nov | Protocol 11 with an idle laptop, with and without the release step on its own CPU | pending | `docs/EXPERIMENT_PROTOCOL_7.md` |
+<!-- ANCHOR_END: protocol-register -->
+
+The laptop running the server and the client wasn't idle during protocols 9-11 ([disclosure](#the-laptop-wasnt-idle-during-protocols-9-11-disclosed-after-the-runs)); protocol 12 repeats the load test with it idle.
+
 ## Checking one proof
 
 ### What does verification cost?
