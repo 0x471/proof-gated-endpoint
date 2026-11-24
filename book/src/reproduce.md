@@ -118,7 +118,7 @@ python3 observer/protocol12.py runs/p12_<time> --gate runs/fp_gate_<time>
 
 ## Re-running the later analyses
 
-Each of these reads saved runs; the raw runs aren't in the repository. `BITS` is an arm's planted bits as a string of 0s and 1s.
+Each of these reads saved runs; the raw runs aren't in the repository. `BITS` is an arm's planted bits as a string of zeros and ones.
 
 ```sh
 # what the held-out decoder could have seen on a run's own honest noise
