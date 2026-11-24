@@ -1,9 +1,9 @@
 # What a hacked server can still leak
 
 > **In short**
-> - Our toy model's proof fixes the output, under its assumptions; timing, order and failures need separate controls.
-> - Each of those choices can carry hidden bits to someone outside.
-> - This section explains each channel from scratch, how we tested it and what is left.
+> - The proof fixes what an answer says: our models have one valid answer per question. It doesn't fix when answers leave, in what order, which ones fail, or how busy the server keeps the endpoint.
+> - Each of those choices can carry hidden bits to an accomplice outside. We tested each of them on the Pi.
+> - This section explains each channel from scratch, how we tested it and what is left. The five findings are on the [front page](introduction.md).
 
 This section assumes no background in side channels. Read the pages in order, or jump to a channel from the map below. Measured numbers live on the [Measurements](results.md) page; these pages explain what they mean.
 
@@ -37,13 +37,15 @@ So the server cannot directly choose the reply's encoding or copy its own packet
 
 | Channel | How the server signals | Our defence | Status |
 |---|---|---|---|
-| [Order](side-channels/order.md) | answers open questions in a chosen order | write admitted replies in admission order | server's chosen write order removed; with slow checks, answer order still picks which request runs out of time |
-| [Timing](side-channels/timing.md) | answers fast for a 0, slow for a 1 | fixed release targets | simple decoder stopped; a trained decoder read a trace without spin; finer tests mixed; with FlashProve, a check near a release delays it slightly and a client read it; no general bound |
-| [Failures](side-channels/failures.md) | makes chosen answers fail | optional failure cap with forced cooldowns | counted bound on admitted reply statuses, per boot |
+| [Order](side-channels/order.md) | answers open questions in a chosen order | write admitted replies in admission order | the chosen write order is gone. With slow checks, answer order still picks which request runs out of time; a deadline sized to the queue closes it |
+| [Timing](side-channels/timing.md) | answers fast for a 0, slow for a 1 | fixed release times, with a short busy-wait | with no check running at a release, our registered decoders found no reliable trace; two tests on the stock system were inconclusive; no general bound |
+| [Load and check length](side-channels/timing.md#with-flashprove-an-idle-checker-and-a-busy-one) | keeps the checker busy at chosen moments, and picks how long a check runs by where it breaks the proof | none yet; a release step on its own processor core is being tested (protocol 12) | a check near a release delayed it enough for a client to read; a check's length follows where the proof is broken, at full size too |
+| [Failures](side-channels/failures.md) | makes chosen answers fail | an optional failure cap with forced cooldowns, or a halt | the cap bounds the rate, but a decoder that knows its rule still reads bits; a halt shows where it stopped |
+| [Failure timing](side-channels/timing.md#the-cause-of-a-failure-in-its-release-time) | fails by staying silent or by sending a bad proof | every reply decided before the release step (since 23 Nov) | the old code let a failure's cause show in its release time; fixed in software, not yet on the Pi |
 | [Choosing among valid answers](side-channels/answer-choice.md) | picks which of several accepted answers to send | fix or bound output choice | not measured: our test relations have one output per encoded input (EZKL's toy model; FlashProve under its pinned exact-match policy) |
-| [Size, packets, queue and logs](side-channels/other.md) | varies format, packets, refusals or log events | fixed formats, fresh replies and release rules | direct choices restricted; packets captured in two runs only, and logs retain information |
+| [Size, packets, queue and logs](side-channels/other.md) | varies format, packets, refusals or log events | fixed formats, fresh replies and release rules | direct choices restricted; packets captured in two runs only; the log's timing trace records the server's answer timing |
 
-The core Pi experiment compared immediate forwarding, arrival-order release and fixed release, with one run per table cell. It used one client; the ordering test kept several questions open on that connection. The fixed-release budget was 4 s:
+The first experiment on the Pi (EZKL, 19 Oct) compared immediate forwarding, arrival-order release and fixed release, with one run per table cell. It used one client; the ordering test kept several questions open on that connection. The fixed-release budget was 4 s. Later experiments refine every row of it:
 
 {{#include results.md:matrix}}
 
