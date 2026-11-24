@@ -1,10 +1,10 @@
 # Timing
 
 > **In short**
-> - The server can answer fast or slow on purpose; reply times then carry bits.
-> - Fixed release sets a public target, but the endpoint can still send late.
-> - A tiny trace remained without "spin"; measurements cannot prove a timing channel is gone.
-> - With FlashProve, a check running when another reply was due delayed that reply slightly, and a client read the delay.
+> - The server can answer fast or slow on purpose; reply times then carry bits. Fixed release gives every reply a public target and stops early replies.
+> - With no check running at a release, our registered decoders found no reliable trace, and the FlashProve test was sensitive enough to see a shift the size the load test later found.
+> - The server still shapes the load: a check running near a release delayed it enough for a client to read, and how long a check runs follows where the server breaks its proof.
+> - A failure's cause used to show in its release time; that is fixed in software. Measurements can't prove a timing channel is gone.
 
 ## How the attack works
 
@@ -84,7 +84,7 @@ A server could also try to delay releases indirectly: time its answers so that a
 
 {{#include ../results.md:load-and-clients}}
 
-Each was one run with one control. Stacked proof checks, floods and competing work on the same core were not tested. Packet captures were not taken.
+Each was one run with one control. Stacked proof checks, floods and competing work on the same core were not tested. Packet captures were not taken. Protocol 4's schedule also put each new request on another reply's release, which made it blind to shifts the size protocol 11 later found ([why](../results.md#load-and-several-clients-on-the-hardened-image-2-nov-protocols-4-and-5)).
 
 A longer three-user test with six times the answers (protocol 6) was also inconclusive:
 
@@ -102,6 +102,10 @@ With no check running at the release, the timing code wasn't detected at 512 rep
 
 ![Reply times by bit: release on arrival shows the server's wait, fixed release doesn't](../figures/timing-p9.svg)
 
+"Not detected" means something only if the test could have seen a trace. On the same run's honest replies, with a known shift added to a random half, the registered decoder caught:
+
+{{#include ../results.md:protocol-9-sensitivity}}
+
 The load test asks what a check running at another reply's release does. The server times each valid answer so that its check either spans the previous request's release or starts just after it. That moved the release on the endpoint's clock, and a client decoded it (protocol 11):
 
 {{#include ../results.md:protocol-11}}
@@ -112,6 +116,20 @@ Fixed release stops replies leaving early, but a reply can leave a little late w
 
 - The laptop, which runs the server and the observer, wasn't idle during these runs ([disclosure](../results.md#the-laptop-wasnt-idle-during-protocols-9-11-disclosed-after-the-runs)). Protocol 12, registered in `docs/EXPERIMENT_PROTOCOL_7.md` before any data, repeats the load test with an idle laptop, and with the release step on its own CPU.
 - A second path was found after the runs and is only exploratory: the endpoint stamps admission when its event loop reaches a request, so a busy loop admits late and the release target moves with it ([Measurements](../results.md#load-near-a-release-21-nov-protocol-11)).
+
+**The server also chooses how long each check runs.** A broken proof finishes sooner the earlier it is broken; the times suggest the verifier stops at the first check that fails (not read in its source). On the Pi a rejected small proof took from about half of an accepted check to nearly all of it ([Measurements](../results.md#what-the-start-up-rule-allows-on-the-pi-a-model-24-nov)). FlashProve's genuine full-size proof shows the same pattern over a wider range (measured in a VM, since the Pi can't hold it):
+
+{{#include ../results.md:fullsize-check-times}}
+
+So the server picks both when the checker is busy and for how long, the two levers behind the load result.
+
+## The cause of a failure in its release time
+
+Fixed release promises that every reply leaves at its target. The code kept that promise only for replies decided before the busy-wait began. A reply whose check ran out of time was decided after its target and sent without the busy-wait, so it left later than a rejected one, although both read `unavailable`. The endpoint's own trace shows it in runs already made:
+
+{{#include ../results.md:failure-cause-timing}}
+
+A server that chooses between sending a bad proof and letting a check run out of time can therefore add a second symbol to each failure. Since 23 Nov every answer must be decided before the busy-wait starts, so every reply leaves the same way (K58). The fix is tested in software and in a Linux VM; the Pi experiments used the earlier binary.
 
 ## Why measurements cannot prove timing is safe
 
