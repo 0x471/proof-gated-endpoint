@@ -82,7 +82,7 @@ python3 observer/protocol12.py runs/p12_<time> --gate runs/fp_gate_<time>
 
 ## Notes before the first run
 
-- **23 Nov, before any protocol 12 data: changes after an external review of the code (Claude Mythos 5.2, at `1ed237c`).** Each was checked against the code, and the data checks against protocol 11's logs, before any change.
+- **23 Nov, before any protocol 12 data: changes after an independent review of the code, run with AI tools, at `1ed237c`.** Each was checked against the code, and the data checks against protocol 11's logs, before any change.
   - **Analysis 3's reading is now about size, not sign.** The registered U-minus-P statistic is still printed. But a shift that reverses sign under pinning, and grows, would have read as "reduced". Now **reduced** needs d(U)'s interval to exclude zero (either sign; corrected the same evening from "above zero", before any data, so a shrunk negative shift also counts) and the interval of |d(U)| - |d(P)| above zero; **increased** needs that interval below zero. d(P)'s sign is reported on its own.
   - **The bootstrap interval leaves out the same number of resamples at each end.** Before, it left out one fewer below than above.
   - **The decision rule uses the exact null p**, not the four-decimal value that `jitter_test.py` prints. Before, a p just under 0.01 could print as 0.0100 and fail "< 0.01".
@@ -102,7 +102,7 @@ python3 observer/protocol12.py runs/p12_<time> --gate runs/fp_gate_<time>
     - Why: the primary fits a threshold on one code block and tests it on the other, and the code blocks are arms 1 and 6 of the boot. In protocol 11's logs the two code blocks' median reply times differed by about as much as the effect itself (checked 23 Nov; figures in the lab notebook, not here).
   - **The first reading is reworded.** "Pinning removed the detected client-side effect" becomes "the client-side effect was not detected under pinning at 512 bits". Two separate tests don't show that the conditions differ; only analysis 3 compares them, on the endpoint's clock.
   - Not changed: the arms, the bits, the primary statistics and the decision thresholds.
-- **23 Nov, later, still before any protocol 12 data: a second external review (the same model, at `ec821e9`).**
+- **23 Nov, later, still before any protocol 12 data: a second independent review of the same kind, at `ec821e9`.**
   - **The idle check now covers the whole arm.** A one-minute load average taken only before and after an arm misses a job that starts after the first reading and ends a few minutes before the second. The runner now logs the laptop's one-minute load average every ten seconds during each arm (`OUT/NAME.laptop_load.log`). `protocol12.py` refuses a verdict if an arm has fewer than 150 samples, if any sample is above 8, or if more than 5 % of its samples are above 5. A build or a prover job pushes the load far above 8. This replaces the before-and-after threshold set earlier today; the before-and-after snapshots are still required.
   - **The gate check is required.** `--gate DIR` is now mandatory, so a verdict needs the gate's manifests from the same boot.
   - **Changed files the run uses:** `device/flashprove_protocols.sh` (the load log, and its header now names this file). The run uses the commit that adds this note or a later one that changes no file the run uses.
