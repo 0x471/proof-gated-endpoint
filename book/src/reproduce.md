@@ -118,20 +118,20 @@ python3 observer/protocol12.py runs/p12_<time> --gate runs/fp_gate_<time>
 
 ## Re-running the later analyses
 
-Each of these reads saved runs; the raw runs aren't in the repository.
+Each of these reads saved runs; the raw runs aren't in the repository. `BITS` is an arm's planted bits as a string of 0s and 1s.
 
 ```sh
 # what the held-out decoder could have seen on a run's own honest noise
 python3 observer/sensitivity.py runs/p9_<time>/p9_H1.trace.jsonl runs/p9_<time>/p9_H2.trace.jsonl --seed 91
 # release lateness and check time by result, from the endpoint's trace
-python3 observer/by_result.py runs/fp_gate_pi_<time> --pool
+python3 observer/by_result.py runs/fp_gate_<time> --pool
 # capture times per connection, then the held-out decoder on one run
 python3 observer/pcap_trace.py runs/p7/isolated_runs.pcap --split runs/p7/iso
-python3 observer/jitter_test.py runs/p7/iso_0.jsonl BITS --heldout 2000
+python3 observer/jitter_test.py runs/p7/iso_0.jsonl "$(cat runs/p7/bits.txt)" --heldout 2000
 # a failure-cap run, with the reading that knows the cap's rule
 python3 observer/cap_check.py runs/p3/fp_cap_64_1_64.trace.jsonl BITS --cap 64 1 64
-# cp_verify on FlashProve's full-size proof and broken copies (Linux, about 8 GB of memory)
-python3 device/flashprove_check_times.py CP_VERIFY FlashProve/examples/full-size OUT
+# cp_verify on FlashProve's full-size proof and broken copies (Linux; we used a VM with 8 GB)
+python3 device/flashprove_check_times.py CP_VERIFY FLASHPROVE/examples/full-size OUT
 ```
 
 ## Server modes
