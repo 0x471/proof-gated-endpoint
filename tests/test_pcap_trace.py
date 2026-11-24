@@ -96,3 +96,14 @@ def test_refuses_replies_on_a_connection_whose_requests_were_not_captured():
         analyse(capture([packet(14.0, True, 7000, a0)]))
     summary, trace = analyse(capture([packet(14.0, True, 7000, a0)]), partial=True)
     assert summary["replies_to_uncaptured_requests"] == 1 and trace == []
+
+
+def test_split_gives_one_trace_per_connection_keyed_by_request_id():
+    r0, r1 = frame(WIRE.encode_request(0, X)), frame(WIRE.encode_request(1, X))
+    a0, a1 = frame(WIRE.reply_ok(0, [[1.0, 2.0, 3.0]])), frame(WIRE.reply_ok(1, [[1.0, 2.0, 3.0]]))
+    pkts = [packet(10.0, False, 1000, r0, client_port=50001), packet(11.0, True, 7000, a0, client_port=50001),
+            packet(12.0, False, 1000, r1, client_port=50002), packet(13.5, True, 7000, a1, client_port=50002),
+            packet(14.0, False, 1000 + len(r0), r1, client_port=50001), packet(14.25, True, 7000 + len(a0), a1, client_port=50001)]
+    per = []
+    analyse(capture(pkts), by_connection=per)
+    assert [[(r["id"], r["elapsed_ms"]) for r in c] for c in per] == [[(0, 1000.0), (1, 250.0)], [(1, 1500.0)]]

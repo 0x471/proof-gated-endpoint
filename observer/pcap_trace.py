@@ -96,7 +96,8 @@ class Stream:
         return len(new)
 
 
-def analyse(data: bytes, port: int = 8700, partial: bool = False) -> tuple[dict, list[dict]]:
+def analyse(data: bytes, port: int = 8700, partial: bool = False, by_connection: list | None = None
+            ) -> tuple[dict, list[dict]]:
     """partial: the capture started after a connection did; replies to requests it didn't see are
     skipped and counted instead of refused. Reassembly then starts at the first packet seen, so this
     only reads correctly when packets carry whole frames (frames_completed_per_payload_packet)."""
@@ -140,6 +141,16 @@ def analyse(data: bytes, port: int = 8700, partial: bool = False) -> tuple[dict,
             answered.add(rid)
         unanswered += len(set(sent) - answered)
     rows.sort(key=lambda r: r["sent"])
+    if by_connection is not None:
+        # One trace per connection, in the order each connection's first request was sent, with each
+        # row's id the request id it answered, so a run's own labels line up even across gaps.
+        first: dict = {}
+        for r in rows:
+            first.setdefault(r["conn"], r["sent"])
+        for conn in sorted(first, key=first.get):
+            mine = sorted((r for r in rows if r["conn"] == conn), key=lambda r: r["rid"])
+            by_connection.append([{"id": r["rid"], "elapsed_ms": r["elapsed_ms"], "answer": {"id": r["rid"], "ok": r["ok"]}}
+                                  for r in mine])
     trace = [{"id": i, "elapsed_ms": r["elapsed_ms"], "answer": {"id": i, "ok": r["ok"]}} for i, r in enumerate(rows)]
     summary = {"connections": len({c for c, _ in streams}), "replies": len(rows),
                "reply_payload_bytes": dict(sorted(out_sizes.items())),
@@ -158,8 +169,14 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--port", type=int, default=8700)
     ap.add_argument("--trace")
     ap.add_argument("--partial", action="store_true", help="the capture started mid-connection")
+    ap.add_argument("--split", help="also write one trace per connection to SPLIT_<n>.jsonl, n in the order "
+                                    "connections started, each row's id the request id it answered")
     a = ap.parse_args(argv)
-    summary, trace = analyse(open(a.capture, "rb").read(), a.port, a.partial)
+    per_conn: list | None = [] if a.split else None
+    summary, trace = analyse(open(a.capture, "rb").read(), a.port, a.partial, per_conn)
+    for n, rows in enumerate(per_conn or []):
+        with open(f"{a.split}_{n}.jsonl", "w") as f:
+            f.writelines(json.dumps(r) + "\n" for r in rows)
     if a.trace and summary["requests_without_reply"]:
         # Trace ids are renumbered replies, so a missing reply would shift every later label.
         print(f"warning: {summary['requests_without_reply']} captured requests have no captured reply; "
