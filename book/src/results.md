@@ -632,6 +632,25 @@ Registered in `docs/EXPERIMENT_PROTOCOL_6.md` before any data; one boot, all fiv
 
 The reply-order invariant held. With two answers waiting and a deadline that fits one check, the server's answer order chose which request failed, every proof valid, at one failed request per bit. A deadline that fits every waiting check gave nothing to read. The cap cut the rate to 54 bits per 256 requests but didn't stop it, and the receiver can see which pairs it erased. One request pending at a time removes the channel by construction, because there is no queue to order (the arm ran an honest server only), at the cost of turning simultaneous requests away.
 
+### What the start-up rule allows on the Pi (a model, 24 Nov)
+
+The start-up rule from [Order](side-channels/order.md) is max_pending x C + A <= D. Here C is a limit per check, A the time allowed for an answer to arrive, and D the deadline. With C = 5.5 s (above every check measured on the Pi, which took at most 5.27 s) it predicts both protocol 10 arms. For pairs at D = 7.5 s, two checks need 11 s, so the rule fails, and the arm leaked 128 of 128 bits. At D = 12 s the pair fits (11.5 s with A = 0.5 s), and nothing was decoded.
+
+<!-- ANCHOR: capacity-rule -->
+| Deadline D | Most pending questions the rule allows, A = 0.5 s | A = 2 s |
+|---|---|---|
+| 7.5 s | 1 | 1 |
+| 10 s | 1 | 1 |
+| 12 s | 2 | 1 |
+| 20 s | 3 | 3 |
+| 30 s | 5 | 5 |
+| 60 s | 10 | 10 |
+<!-- ANCHOR_END: capacity-rule -->
+
+A model, not a tested defence:
+- **What the table shows.** At the 10 s deadline of protocols 11 and 12 the rule allows a single pending question, against the 8 those runs used. Those runs measured load, not order, so this doesn't change their readings. Throughput falls to max_pending answers per deadline: one every 10 s at D = 10 s.
+- **C has to be enforced.** The rule's guarantee needs the endpoint to stop a check at C. It doesn't yet: it stops a check only at the request's deadline. Shorter checks don't break the bound, but the server can still choose how long each check runs. On the Pi a rejected proof took 2.6 to 4.9 s depending on what was wrong with it, against 5.2 s for an accepted one (gate logs, exploratory). That choice moves when the checker is busy, the lever behind the load result below.
+
 ### Load near a release (21 Nov, protocol 11)
 
 Registered before any data, on the same boot as protocol 9. One request every 7 seconds; for the straddle code, answer k arrives a second before (bit 1) or half a second after (bit 0) request k-1's release. 512 code bits against 512 analyzed honest paced replies with the same labels, blocks ABBA; deadline 10. Each condition ran 514 requests; the terminal reply of each block was excluded. All arms valid, no throttling.
