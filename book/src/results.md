@@ -639,6 +639,8 @@ So with no check running at a release, any client-visible shift that the 1 s cod
 
 Registered in `docs/EXPERIMENT_PROTOCOL_6.md` before any data; one boot, all five arms valid, none repeated, no throttling. An earlier attempt on 20 Nov was stopped by hand in its first arm and doesn't count. D is the deadline in seconds.
 
+Positive control for the order decoder (`observer/relay.py` in the VM, seed 20261122): registered to run before this analysis, it ran after it on 21 Nov, a recorded deviation. Through an unchecked relay the order code decoded 16 of 16 bits; through the endpoint every batch decoded the same value (6 of 16 right), as admission order predicts. Raw: `runs/p10_20261121/relay_control_vm.json`.
+
 <!-- ANCHOR: protocol-10 -->
 | Arm | Requests | Endpoint results | Outcome |
 |---|---|---|---|
