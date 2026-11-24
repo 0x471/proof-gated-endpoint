@@ -25,7 +25,7 @@ user <-- reply ----- endpoint (Pi) <-- answer + proof --+
 4. **Small timing differences remain.** How long a check takes depends on what's wrong with the proof, so the server chooses when the checker is busy. A reply decided at its deadline used to leave later than one decided early; that is fixed in software. With fixed release and no check timed to hit a release, no registered test showed a leak, though four were inconclusive.
 5. **Failures carry bits.** A failure cap slows that channel but doesn't stop it. Stopping at the first failure gives the server an off switch.
 
-In the table below, rows without "FlashProve" in their name come from the EZKL toy model.
+In the table below, the first four rows come from the EZKL toy model (the first also gives FlashProve's check time); the rest come from FlashProve.
 
 {{#include results.md:findings}}
 
