@@ -21,7 +21,7 @@ Side experiments that are no longer used (a Rust EZKL checker and an S-two check
 
 | Path | Purpose |
 |---|---|
-| `endpoint/wire` | Strict parse/re-encode comparison for EZKL and token messages; no unsafe code. Two bounded Kani proofs cover frame-length checking and any 12-byte input for the smallest shape. Larger inputs did not finish. |
+| `endpoint/wire` | Strict parse/re-encode comparison for EZKL and token messages; no unsafe code. Bounded Kani proofs cover frame-length checking, any 8-byte number field, and any 12-byte input for the smallest shape; the last shows only that every such input is refused without a panic, since no message of that shape is that short. Harnesses at real message sizes did not finish. |
 | `endpoint/core` | Deterministic release, halt and cap state machine; caller supplies time and events. |
 | `endpoint/verify` | EZKL-compatible input encoding; pinned bundle re-hashed per check. |
 | `endpoint/flashprove` | The statement the endpoint builds for FlashProve's `cp_verify`, and a strict reading of its answer. |

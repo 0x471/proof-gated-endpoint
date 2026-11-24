@@ -199,7 +199,8 @@ pub fn frame_len(header: [u8; 4], limit: usize) -> Result<usize, Invalid> {
 mod proofs {
     use super::*;
 
-    // Any 12 bytes, any kind: parse never panics, and what it accepts encodes back to the same bytes.
+    // Any 12 bytes, any kind: parse never panics. No message of this shape is 12 bytes long (a request is
+    // 17, a reply 18), so every input here is refused and the round-trip assertion is never reached.
     #[kani::proof]
     #[kani::unwind(13)]
     #[kani::solver(cadical)]
