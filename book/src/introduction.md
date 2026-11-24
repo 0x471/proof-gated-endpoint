@@ -1,15 +1,15 @@
-# Proof-gated endpoint
+# What we found
 
 > **In short**
-> - A Raspberry Pi checks proofs before letting an AI server's answers reach a user.
-> - Proofs fix answer content. Timing, order and failures can still carry hidden data.
-> - We measured these signals on a toy model and on FlashProve's small stored proof. This is work in progress, not production security.
+> - We built a Raspberry Pi gate that lets an AI server's answer out only when a zero-knowledge proof shows the approved model produced it for that exact question.
+> - That stops a hacked server from changing what an answer says. It doesn't stop the server signalling through when answers leave, in what order, which ones fail, and how busy it keeps the gate.
+> - Every defence we measured cuts those signals at a price in speed or availability, and none closes timing on its own.
 
 ## The problem
 
-An AI lab's most valuable asset is its model's weights: the numbers that define the model. A hacked server, or a model acting against its owners, could hide those weights in ordinary answers.
+An AI lab's most valuable asset is its model's weights. A hacked inference server, or a model acting against its owners, could hide those weights in ordinary answers and send them out a little at a time.
 
-We put a small checkpoint between the server and the outside world. We call this the [endpoint](glossary.md). It checks a cryptographic proof that the approved model produced the answer from the exact question it received.
+We put a small checkpoint, the [endpoint](glossary.md), between the server and the outside world. It checks a cryptographic proof that the approved model produced each answer from the exact question it received, and releases only proven answers.
 
 ```text
 user -- question --> endpoint (Pi) -- question --> AI server
@@ -17,28 +17,31 @@ user <-- reply ----- endpoint (Pi) <-- answer + proof --+
          proven answer or "unavailable"
 ```
 
-The endpoint removes the server's freedom to change the answer's content. Its small, simple design makes it much easier to secure than the datacenter behind it. The server still chooses when to answer and whether to fail.
+## The outcome
 
-## Three findings
-
-We tested order, timing and deliberate failures. Ordering rules stopped the code we tried. Fixed release greatly reduced timing signals, at a cost in speed. Failures still carried information; limiting them cost availability.
+1. **Content is locked.** The endpoint checks each proof against the question it admitted, not the server's account of it. Changed answers, proofs made for other questions or models, and malformed proofs are refused. Signed updates refuse rollback, replay, key confusion and unauthorised changes in tests.
+2. **Order turns into failures.** One checker takes answers as they arrive. When more answers wait than the deadline can check, the server's choice of order decides which request runs out of time, with every proof valid. A start-up rule that sizes the deadline to the queue closes this, at the price of fewer questions in flight.
+3. **Load reaches the release.** A check running just before another reply's release delayed that reply enough for an outside client to read a hidden code. Whether giving the release step its own processor core removes this is the last experiment, protocol 12.
+4. **Small timing differences remain.** How long a check takes depends on what's wrong with the proof, so the server chooses when the checker is busy. A reply decided at its deadline used to leave later than one decided early; that is fixed in software. With fixed release, our registered decoders found no reliable trace when no check was running, though two tests on the stock system were inconclusive.
+5. **Failures carry bits.** A failure cap slows that channel but doesn't stop it. Stopping at the first failure gives the server an off switch.
 
 {{#include results.md:findings}}
 
-These results use one tiny, deterministic model and the hiding methods we tried. They are not limits on what an attacker could achieve. Read [the leakage explanation](leakage.md) for the mechanisms and [Measurements](results.md) for conditions and evidence.
+## How far this reaches
+
+The proofs are real: every check ran the real verifier on a genuine proof. What's synthetic is the models, which are small and have made-up weights, and the traffic. Findings about the endpoint's own logic should hold for real models; the sizes of the timing effects belong to this device and setup. [What the evidence covers](evidence-scope.md) goes through each finding.
+
+## Read next
+
+- **In five minutes:** this page, [What the evidence covers](evidence-scope.md) and [What a hacked server can still leak](leakage.md).
+- **How it's built:** [How the endpoint works](tour.md) and [How hard it is to attack](hardening.md).
+- **The evidence:** [Measurements](results.md), the [attack catalogue](attacks.md) and [Limitations](limitations.md).
+- **To reproduce it:** [Reproduce](reproduce.md), the [repository map](repo-map.md) and the [glossary](glossary.md).
 
 ## Status
 
 This work was supported by ERA's Frontier AI Security Residency. It is work in progress as of November 2026.
 
 {{#include ../../README.md:status}}
-
-## Where to go next
-
-- A five-minute introduction: this page and [What a hacked server can still leak](leakage.md).
-- The system and diagrams: [How it works](tour.md).
-- Security assessment: [Hardening](hardening.md), [Attack catalogue](attacks.md) and [Threat model](threat-model.md).
-- Evidence and commands: [Measurements](results.md) and [Reproduce](reproduce.md).
-- Scope and unfamiliar terms: [Limitations](limitations.md) and [Glossary](glossary.md).
 
 Code: [proof-gated-endpoint](https://github.com/0x471/proof-gated-endpoint).

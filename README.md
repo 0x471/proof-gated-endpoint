@@ -48,7 +48,7 @@ These rates cover two small models, an EZKL toy model and FlashProve's stored sm
 
 ## Read and run
 
-Start with the [Overview](book/src/introduction.md), then [How it works](book/src/tour.md). The book links [leakage](book/src/leakage.md), [hardening](book/src/hardening.md), [measurements](book/src/results.md), [limitations](book/src/limitations.md), specifications and evidence.
+Start with [What we found](book/src/introduction.md) and [What the evidence covers](book/src/evidence-scope.md), then [How it works](book/src/tour.md). The book links [leakage](book/src/leakage.md), [hardening](book/src/hardening.md), [measurements](book/src/results.md), [limitations](book/src/limitations.md), specifications and evidence.
 
 Build with [mdBook](https://github.com/rust-lang/mdBook) 0.5.4: `mdbook serve book`, then open http://localhost:3000.
 
