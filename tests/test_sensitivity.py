@@ -33,3 +33,13 @@ def test_detection_is_rare_without_a_shift_and_certain_with_a_large_one():
     values = np.random.default_rng(4).normal(size=256)
     assert sensitivity.detection_rate(values, 0.0, 40, 199, np.random.default_rng(5)) <= 3
     assert sensitivity.detection_rate(values, 5.0, 10, 199, np.random.default_rng(6)) == 10
+
+
+def test_load_can_drop_each_blocks_last_reply(tmp_path):
+    import json
+    for name in ("a", "b"):
+        rows = [{"id": i, "elapsed_ms": float(i), "answer": {"id": i, "ok": True}} for i in range(3)]
+        (tmp_path / f"{name}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    paths = [str(tmp_path / "a.jsonl"), str(tmp_path / "b.jsonl")]
+    assert list(sensitivity.load(paths)) == [0, 1, 2, 0, 1, 2]
+    assert list(sensitivity.load(paths, drop_last=True)) == [0, 1, 0, 1]

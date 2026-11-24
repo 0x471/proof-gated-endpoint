@@ -1,9 +1,10 @@
 """How large a shift the registered held-out decoder catches, on a run's own honest noise. Exploratory.
 
-Usage: python observer/sensitivity.py TRACE.jsonl [TRACE.jsonl ...] [--deltas 0,0.1,0.2] [--reps 200]
-       [--shuffles 999] [--seed 1]
+Usage: python observer/sensitivity.py TRACE.jsonl [TRACE.jsonl ...] [--drop-last] [--deltas 0,0.1,0.2]
+       [--reps 200] [--shuffles 999] [--seed 1]
 
-The traces are honest blocks, joined in the order given (each must hold ids 0..n-1). For each delta, each
+The traces are honest blocks, joined in the order given (each must hold ids 0..n-1; --drop-last leaves out
+each block's last reply, which carries no bit in the paced codes). For each delta, each
 draw takes fresh random labels, adds delta ms to the reply times of the replies labelled 1, and runs
 observer/jitter_test.py's held-out decoder with its refitting null on those values; a draw counts as
 detected when the null p is below 0.01. The decoder here is a vectorised copy of jitter_test's
@@ -63,25 +64,26 @@ def detection_rate(values: np.ndarray, delta: float, reps: int, shuffles: int, g
     return hits
 
 
-def load(paths: list[str]) -> np.ndarray:
+def load(paths: list[str], drop_last: bool = False) -> np.ndarray:
     out = []
     for path in paths:
         rows = [json.loads(line) for line in open(path) if line.strip()]
         if any(r.get("id") != i or r.get("answer", {}).get("id") != i for i, r in enumerate(rows)):
             raise SystemExit(f"{path}: rows must be ids 0..n-1, each the answer to its own request")
-        out += [r["elapsed_ms"] for r in rows]
+        out += [r["elapsed_ms"] for r in (rows[:-1] if drop_last else rows)]
     return np.array(out, dtype=float)
 
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("traces", nargs="+")
+    ap.add_argument("--drop-last", action="store_true")
     ap.add_argument("--deltas", default="0,0.05,0.1,0.2,0.3,0.5,1,2")
     ap.add_argument("--reps", type=int, default=200)
     ap.add_argument("--shuffles", type=int, default=999)
     ap.add_argument("--seed", type=int, default=1)
     a = ap.parse_args(argv)
-    values = load(a.traces)
+    values = load(a.traces, a.drop_last)
     gen = np.random.default_rng(a.seed)
     print(f"{len(values)} honest replies; {a.reps} draws per shift, {a.shuffles} shuffles each; detected = null p < 0.01")
     for delta in (float(d) for d in a.deltas.split(",")):
