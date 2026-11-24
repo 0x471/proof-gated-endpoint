@@ -132,7 +132,7 @@ Each question moves through pending, checking and decided states. Release rules 
 | Immediate, v0 | As soon as decided | Stops none of the signals |
 | Arrival, v1 binary default | After every earlier question's reply | A slow answer delays those behind it, up to its deadline |
 | Fixed | Arrival order, never before admission + deadline; tests use 4 s | Every answer waits the budget; unfinished checks become `unavailable` |
-| Fixed with 5 ms spin | Wake 5 ms early, busy-wait until release | Some CPU cost; each loop callback blocks for at most the spin |
+| Fixed with 5 ms spin | Wake 5 ms early, busy-wait until release; an answer must be decided before the spin starts | Some CPU cost; each loop callback blocks for at most the spin; 5 ms less checking time |
 
 Arrival order removes the server's choice of order. Fixed release also stopped the simple timing decoders tried, though a trained decoder still read a trace without spin, and with FlashProve a check near a release delayed it enough to read. Spin showed no average sub-millisecond shift; whether a weaker trace remains is unresolved. See [the leakage evidence](leakage.md).
 
@@ -140,7 +140,7 @@ At most `max_pending` (default 32) questions can wait, including held replies. E
 
 Halt is optional and off by default (`--halt-after N`). After N server-caused failures, held, pending and future replies become `unavailable`. Errors keep flowing: halting gives the server an off switch, and its position and error timing still leak.
 
-[Review found release bugs](hardening.md#bugs-found-by-review), all fixed with regression tests: late successes after halt or deadline, uncounted held answers, spin reordering and chained busy-waits.
+[Review found release bugs](hardening.md#bugs-found-by-review), all fixed with regression tests: late successes after halt or deadline, uncounted held answers, spin reordering, chained busy-waits, and deadline replies sent without the spin (K58).
 
 ## The FlashProve backend (experimental)
 
@@ -148,7 +148,7 @@ The endpoint can also check proofs from Anthropic's FlashProve, at a pinned comm
 
 - **Tokens.** A question is a fixed number of prompt token ids. An answer is the reply token ids plus the proof; a reply carries the ids or a fixed error. These messages have their own kinds, so they never parse as EZKL messages.
 - **The endpoint builds the statement.** It takes the admitted prompt and the server's reply ids and never uses a request file, model id or configuration from the server. The model's commitment, configuration, key files and the verifier binary are pinned by hash.
-- **The checker.** Each check runs FlashProve's unmodified `cp_verify` in a child process with a new process group, an empty environment, lowered limits, a seccomp filter, and Landlock where the kernel has it. The whole group is killed at the deadline.
+- **The checker.** Each check runs FlashProve's unmodified `cp_verify` in a child process with a new process group, an empty environment, lowered limits, a seccomp filter, and Landlock where the kernel has it. The whole group is killed when the check ends or at the deadline, whichever comes first (before 23 Nov only at the deadline, so a verifier's child could outlive its check: K60).
 - **One check at a time.** Waiting answers are checked in the order they arrive. A FlashProve check takes a large part of the deadline, and that turns answer order into failures ([Order](side-channels/order.md#with-slower-checks-order-turned-into-failures)).
 - **A stored proof.** The experiments replay one genuine stored proof, and every request still runs the verifier. That tests the gate's checks and timing, not fresh proving.
 
