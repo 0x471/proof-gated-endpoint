@@ -694,7 +694,7 @@ The start-up rule from [Order](side-channels/order.md) is max_pending x C + A <=
 
 A model, not a tested defence:
 - **What the table shows.** At the 10 s deadline of protocols 11 and 12 the rule allows a single pending question, against the 8 those runs used. Those runs measured load, not order, so this doesn't change their readings. Throughput falls to max_pending answers per deadline: one every 10 s at D = 10 s.
-- **C has to be enforced.** The rule's guarantee needs the endpoint to stop a check at C. It doesn't yet: it stops a check only at the request's deadline. Shorter checks don't break the bound, but the server can still choose how long each check runs. On the Pi a rejected proof took 2.6 to 4.9 s depending on what was wrong with it, against 5.2 s for an accepted one (gate logs, per arm with `observer/by_result.py`, exploratory). That choice moves when the checker is busy, the lever behind the load result below.
+- **C has to be enforced.** The rule's guarantee needs the endpoint to stop a check at C. It doesn't yet: it stops a check only at the request's deadline. Shorter checks don't break the bound, but the server can still choose how long each check runs. On the Pi a rejected proof took 2.6 to 5.0 s depending on what was wrong with it (a changed output about 2.6 s, a flipped proof bit about 4.1 s, a changed last token about 5.0 s, the same on three boots), against 5.2 s for an accepted one (gate logs, per arm with `observer/by_result.py`, exploratory). That choice moves when the checker is busy, the lever behind the load result below.
 
 ### FlashProve at full size: check times in a VM (24 Nov)
 
