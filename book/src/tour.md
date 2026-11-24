@@ -150,7 +150,7 @@ The endpoint can also check proofs from Anthropic's FlashProve, at a pinned comm
 - **The endpoint builds the statement.** It takes the admitted prompt and the server's reply ids and never uses a request file, model id or configuration from the server. The model's commitment, configuration, key files and the verifier binary are pinned by hash.
 - **The checker.** Each check runs FlashProve's unmodified `cp_verify` in a child process with a new process group, an empty environment, lowered limits, a seccomp filter, and Landlock where the kernel has it. The whole group is killed when the check ends or at the deadline, whichever comes first (before 23 Nov only at the deadline, so a verifier's child could outlive its check: K60).
 - **One check at a time.** Waiting answers are checked in the order they arrive. A FlashProve check takes a large part of the deadline, and that turns answer order into failures ([Order](side-channels/order.md#with-slower-checks-order-turned-into-failures)).
-- **A stored proof.** The experiments replay one genuine stored proof, and every request still runs the verifier. That tests the gate's checks and timing, not fresh proving.
+- **A stored proof.** The experiments replay one genuine stored proof, and every request still runs the verifier. That tests the endpoint's checks and timing, not fresh proving.
 
 It runs on the Pi's stock card, not on the hardened image. The stock kernel has no Landlock, so the Pi runs use `--confine seccomp-only`, and the endpoint process itself isn't confined. The binding's "What this setup lacks" lists the rest.
 

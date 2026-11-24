@@ -1,8 +1,8 @@
 # What we found
 
 > **In short**
-> - We built a Raspberry Pi gate that lets an AI server's answer out only when a zero-knowledge proof shows the approved model produced it for that exact question.
-> - That stops a hacked server from changing what an answer says. It doesn't stop the server signalling through when answers leave, in what order, which ones fail, and how busy it keeps the gate.
+> - We built a checkpoint on a Raspberry Pi, the endpoint, that lets an AI server's answer out only when a zero-knowledge proof shows the approved model produced it for that exact question.
+> - That stops a hacked server from changing what an answer says, as long as the proof system is sound and the model has one valid answer per question. It doesn't stop the server signalling through when answers leave, in what order, which ones fail, and how busy it keeps the endpoint.
 > - Every defence we measured cuts those signals at a price in speed or availability, and none closes timing on its own.
 
 ## The problem

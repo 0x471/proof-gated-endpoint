@@ -31,7 +31,7 @@
 
 ## What we couldn't test
 
-- **A real model on the device.** A full-size FlashProve check needs more memory than a two-gigabyte Pi 4. The gate needs a bigger board or separate verifier hardware.
+- **A real model on the device.** A full-size FlashProve check needs more memory than a two-gigabyte Pi 4. The endpoint needs a bigger board or separate verifier hardware.
 - **Fresh proofs for many prompts.** Making FlashProve proofs needs a datacenter GPU. Every FlashProve request here carried the same stored proof, so the endpoint never checked a second genuine prompt.
 - **A model that samples.** FlashProve proves greedy decoding under exact match. Its other policy, and any sampling model, leaves the server a choice of answer.
 - **Realistic load.** One client at a time in most runs, three in two runs; no flooding, no real users.
