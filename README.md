@@ -19,7 +19,7 @@ Work in progress, supported by ERA's Frontier AI Security Residency, October to 
 <!-- BEGIN findings: copied from book/src/results.md; tests/test_docs.py fails if they differ -->
 | Signal | Basic endpoint | Best result so far | Cost |
 |---|---|---|---|
-| Changed answer content | Blocked by proof | Blocked | About 0.19 s per check on the Pi (0.24 s in the Python reference); 4.98-5.13 s for FlashProve's verifier alone |
+| Changed answer content | Blocked by proof | Blocked | About 0.19 s per check on the Pi (0.24 s in the Python reference); 4.98-5.13 s for FlashProve's verifier alone (warm runs) |
 | Reply order | Leaks | Tested ordering code blocked: replies follow question order | A slow reply delays later ones |
 | Reply timing | Leaks | Much reduced. Fixed release prevents early replies; a small trace remained without spin, read by a trained decoder. With spin, two 512-answer tests were inconclusive on stock OS and one found nothing on the stripped image | 4.0 s per answer instead of about 0.8 s |
 | Chosen failures | Leaks | Cap: 8 of 32 planted bits read by the registered decoder, 16 by one that knows the cap's rule (exploratory, 23 Nov), instead of 32/32. Stopping at the first failure: where it stopped stays readable, here the first 4 of 32 bits (one run, which stopped at the first answer; at most 7.0 bits, once); pre-registered, 2 Nov | Cap: 54 of 128 answers ok instead of 120 during continued failures; an honest server lost none in one 128-answer run. Stopping answers nothing after the first failure |

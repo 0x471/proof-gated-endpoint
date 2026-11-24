@@ -5,7 +5,7 @@
 <!-- ANCHOR: findings -->
 | Signal | Basic endpoint | Best result so far | Cost |
 |---|---|---|---|
-| Changed answer content | Blocked by proof | Blocked | About 0.19 s per check on the Pi (0.24 s in the Python reference); 4.98-5.13 s for FlashProve's verifier alone |
+| Changed answer content | Blocked by proof | Blocked | About 0.19 s per check on the Pi (0.24 s in the Python reference); 4.98-5.13 s for FlashProve's verifier alone (warm runs) |
 | Reply order | Leaks | Tested ordering code blocked: replies follow question order | A slow reply delays later ones |
 | Reply timing | Leaks | Much reduced. Fixed release prevents early replies; a small trace remained without spin, read by a trained decoder. With spin, two 512-answer tests were inconclusive on stock OS and one found nothing on the stripped image | 4.0 s per answer instead of about 0.8 s |
 | Chosen failures | Leaks | Cap: 8 of 32 planted bits read by the registered decoder, 16 by one that knows the cap's rule (exploratory, 23 Nov), instead of 32/32. Stopping at the first failure: where it stopped stays readable, here the first 4 of 32 bits (one run, which stopped at the first answer; at most 7.0 bits, once); pre-registered, 2 Nov | Cap: 54 of 128 answers ok instead of 120 during continued failures; an honest server lost none in one 128-answer run. Stopping answers nothing after the first failure |
@@ -409,7 +409,7 @@ The 128-answer runs rounded times to 0.1 ms, leaving only 19-30 distinct values 
 |---|---|---|---|---|---|
 | Stripped image, spin, timing code (30 Oct) | 512 | -0.018 | -0.046 to +0.009 | 0.093 | 0.042 |
 | Its honest control, same labels | 512 | +0.078 | -0.081 to +0.343 | 0.227 | 0.33 |
-| Load code, protocol 4 (2 Nov) | 256 | -0.046 | -0.397 to +0.314 | 1.92 | 0.008 |
+| Load code, protocol 4 (2 Nov; its noise comes from the test's own schedule, so this is no limit for an observer who paces differently) | 256 | -0.046 | -0.397 to +0.314 | 1.92 | 0.008 |
 | Three clients, protocol 5 (2 Nov) | 258 | +0.057 | -0.014 to +0.129 | 0.205 | 0.069 |
 <!-- ANCHOR_END: timing-limits -->
 
@@ -590,17 +590,17 @@ The cap limits the rate per reply, not the total. At a busy deployment's traffic
 
 ## FlashProve on the Pi (19-21 Nov)
 
-The Pi 4's stock Raspberry Pi OS card, the endpoint's FlashProve backend with `--confine seccomp-only` (the stock kernel has no Landlock), and FlashProve's stored small proof replayed by the laptop server over a direct cable. The gate and the pilot are not registered results; they set the parameters of protocols 9-11, which are reported after them. Not comparable with the EZKL runs above: other proof system, other card state and another network path.
+The Pi 4's stock Raspberry Pi OS card, the endpoint's FlashProve backend with `--confine seccomp-only` (the stock kernel has no Landlock), and FlashProve's stored small proof replayed by the laptop server over a direct cable. The gate and the pilot are not registered results; they set the parameters of protocols 9-11, which are reported after them. Checked from the saved files on 24 Nov: every protocol 9-11 arm used the same endpoint binary (`fd63c803`), deadline 10 and 5 ms spin, and every reply in protocols 9 and 11 was ok. The manifests don't record boot ids, so "one boot" and "the same boot" rest on the run notes. Not comparable with the EZKL runs above: other proof system, other card state and another network path.
 
 ### Does the endpoint work with a large-proof verifier?
 
-`cp_verify` alone on the Pi (19 Nov, `device/flashprove_contract.sh`): the stored proof passed 18 of 18 runs in 4.98-5.13 s; one earlier run, 3 minutes after boot, took 8.81 s. Every one of 18 kinds of changed input was refused with the same reason as in the VM.
+`cp_verify` alone on the Pi (19 Nov, `device/flashprove_contract.sh`): the stored proof passed 18 of 18 runs in 4.98-5.13 s (15 single-threaded as the endpoint runs it, 3 with four threads); one earlier run, 3 minutes after boot, took 8.81 s. Every one of 18 kinds of changed input was refused with the same reason as in the VM.
 
-The integration gate (`device/flashprove_gate.sh`, 19 Nov and again on 20 Nov with the build that writes the timing trace): 0 failed checks. Honest answers left at the deadline; a changed first or last token and a flipped proof bit gave `unavailable`; a deadline shorter than one check killed it and left nothing behind; the verifier ran with no-new-privileges and a seccomp filter; the failure code read back with the cap off.
+The integration gate (`device/flashprove_gate.sh`, 19 Nov and again on 20 Nov with the build that writes the timing trace): 0 failed checks. No client saw an honest answer before the deadline (a client-side check); a changed first or last token and a flipped proof bit gave `unavailable`; a deadline shorter than one check killed it and left nothing behind; the verifier ran with no-new-privileges and a seccomp filter; the failure code read back with the cap off.
 
 ### Pilot (20 Nov, exploratory)
 
-`device/flashprove_pilot.sh`, one boot, fresh random bits per arm, laptop otherwise idle. All arms finished with every reply and no throttling, 42-63 °C. D is the deadline in seconds.
+`device/flashprove_pilot.sh`, one boot, fresh random bits per arm, laptop otherwise idle by the operator's account (the pilot script logs nothing about the laptop). All arms finished with every reply and no throttling, 42-63 °C. D is the deadline in seconds.
 
 <!-- ANCHOR: flashprove-pilot -->
 | Arm | D | Replies | Endpoint results | Client-side decode |
@@ -644,7 +644,7 @@ Registered before any data. One boot; a positive control, then 512 timing-code r
 
 With the checker idle at the release, the registered decoder did not detect the 1 s code at 512 replies, and the endpoint's secondary test detected no difference in release lateness. Neither result establishes equal timing distributions or bounds smaller shifts or other decoders. The pilot's simulated sensitivity assumed an idle laptop and doesn't apply here (see the note above).
 
-**How large a shift the decoder would have caught (exploratory, 24 Nov, chosen after the run).** `observer/sensitivity.py` (`--seed 91`) adds a shift to the reply times of the honest blocks (`p9_H1` + `p9_H2`, 512 replies, so the noise is this run's, busy laptop included). It does this for the replies of a fresh random half, then runs the registered held-out decoder with its own refitting null. The tool reproduces the registered decoder's errors exactly (`tests/test_sensitivity.py`). Block medians: T1 and T2 within 0.02 ms of each other, so no drift between the code blocks; with block-median-centred times the decoder gives the same 0.49 (null p 0.54).
+**How large a shift the decoder would have caught (exploratory, 24 Nov, chosen after the run).** `observer/sensitivity.py` (`--seed 91`) adds a shift to the reply times of the honest blocks (`p9_H1` + `p9_H2`, 512 replies, so the noise is this run's, busy laptop included). It does this for the replies given a 1 by fresh random labels, then runs the registered held-out decoder with its own refitting null (999 shuffles per draw, against 2,000 in the registered analysis). One seed; 193 of 200 has a 95 % interval of about 93-98.5 %. The tool reproduces the registered decoder's errors exactly (`tests/test_sensitivity.py`). Block medians: T1 and T2 within 0.02 ms of each other, so no drift between the code blocks; with block-median-centred times the decoder gives the same 0.49 (null p 0.54).
 
 <!-- ANCHOR: protocol-9-sensitivity -->
 | Shift added to the replies labelled 1 | Detected (null p < 0.01), of 200 draws |
@@ -672,7 +672,7 @@ Positive control for the order decoder (`observer/relay.py` in the VM, seed 2026
 | Order to failure, batches of 2, D 7.5 | 256 | 128 accepted, 128 deadline | 128 of 128 bits right, p = 2.9 × 10⁻³⁹: leak shown |
 | The same code, D 12 (negative control) | 256 | all accepted | no failures, nothing decoded |
 | Order to failure with the cap (W 8, F 2, C 8) | 256 | 54 accepted, 57 deadline, 145 capped, 19 trips | descriptive: 54 bits decoded, all correct; 74 pairs erased |
-| Honest pairs with `--max-pending 1`, D 10 | 256 | 128 accepted, 128 busy | descriptive: the second of each simultaneous pair turned away |
+| Honest pairs with `--max-pending 1`, D 10 | 256 | 128 accepted, 128 busy | descriptive: the second of each simultaneous pair turned away (read from the trace by request id; the registered script only counts) |
 <!-- ANCHOR_END: protocol-10 -->
 
 The reply-order invariant held. With two answers waiting and a deadline that fits one check, the server's answer order chose which request failed, every proof valid, at one failed request per bit. A deadline that fits every waiting check gave nothing to read. The cap cut the rate to 54 bits per 256 requests but didn't stop it, and the receiver can see which pairs it erased. One request pending at a time removes the channel by construction, because there is no queue to order (the arm ran an honest server only), at the cost of turning simultaneous requests away.
@@ -712,7 +712,7 @@ FlashProve ships a genuine proof at Llama 4 Maverick's size on made-up weights. 
 | The request's first word or last continuation word changed | refused, 8 of 8 | 2.3-2.8 s |
 <!-- ANCHOR_END: fullsize-check-times -->
 
-The largest process peaked at 3,363 MiB (about 3.5 GB), close to FlashProve's own figure and more than the Pi has. So the lever seen on the Pi's small proof holds at full size and is wider: by choosing where to break a proof, a server sets a check's length anywhere from about 2 s to about the full check time. For the start-up rule, a full-size check limit C on this machine is about 20 s, so a 10 s deadline can't fit even one check, and one pending question needs a deadline of about 20 s plus the arrival time.
+The largest process peaked at 3,363 MiB (about 3.5 GB), close to FlashProve's own figure and more than the Pi has. So the lever seen on the Pi's small proof holds at full size and is wider: by choosing where to break a proof, a server set a check's length from about 2 s to about an accepted check's time or a little more, at the three places tested (10, 50 and 90 % into the proof; flips at 90 % took up to 20.0 s against 18.6 s for the slowest accept). Both runs may have used the script's default order; the second used the committed script, and its raw output, like the first's, is kept with the run. For the start-up rule, a full-size check limit C on this machine is about 20 s, so a 10 s deadline can't fit even one check, and one pending question needs a deadline of about 20 s plus the arrival time.
 
 ### Load near a release (21 Nov, protocol 11)
 
@@ -736,7 +736,7 @@ The mean differences are not significant beside a significant primary because a 
 
 ### Failure cause in the release time (found 23 Nov in earlier logs)
 
-Under fixed release with spin, a reply was meant to leave at its release time whatever happened to it. A review on 23 Nov found two paths in the code: an answer decided early (accepted or rejected) was held and spun to the release time, but a deadline was decided only after the release time, after a wake-up rounded up to whole milliseconds, and sent without the spin. The endpoint's own trace (sent minus target, endpoint clock; `observer/by_result.py`, pooled over the gates with `--pool`) shows the difference in runs already made. Every deadline here was a check still running when its time ran out; a silent server takes the same path.
+Under fixed release with spin, a reply was meant to leave at its release time whatever happened to it. A review on 23 Nov found two paths in the code: an answer decided early (accepted or rejected) was held and spun to the release time, but a deadline was decided only after the release time, after a wake-up rounded up to whole milliseconds, and sent without the spin. The endpoint's own trace (sent minus target, endpoint clock; `observer/by_result.py`, pooled over the gates with `--pool`) shows the difference in runs already made. In the gates, the deadline replies all come from one arm with a 2 s deadline and an honest server, while the rejects and accepts come from arms with a 10 s deadline, so those rows compare different settings; the protocol 10 rows compare deadline and accepted replies within the same arm. Every deadline here was a check still running when its time ran out; a silent server takes the same path.
 
 <!-- ANCHOR: failure-cause-timing -->
 | Run (spin 5 ms) | Deadline replies | Rejected replies | Accepted replies |
