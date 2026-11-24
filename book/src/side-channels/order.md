@@ -5,6 +5,7 @@
 > - For admitted questions, the endpoint writes replies in admission order.
 > - This removes the server's choice of write order; timing and immediate refusals need separate controls.
 > - With FlashProve's slower checks, answer order can still choose which request runs out of time: order turned into failures.
+> - A deadline sized to the queue closes it, at the price of fewer questions in flight. At real-model size checks are far longer, so the price is higher.
 
 ## How the attack works
 
@@ -59,10 +60,20 @@ A registered test on the Pi (protocol 10):
 
 So the reply-order invariant held, and the order code on its own wasn't detected. But order fed into failures. What helps, and what it costs:
 
-- **A deadline that fits every waiting check.** The control with a longer deadline gave nothing to read. The general form is a start-up rule: refuse to start unless max_pending x C + A <= D, where C is a time limit per check, A the time allowed for an answer to arrive and D the deadline. An answer that arrives in time then waits behind at most max_pending - 1 checks of at most C each, whatever the server does with the others. This is a design, not a tested defence: the endpoint has no per-check limit yet, and the rule hasn't been tested against a server that withholds, delays or spoils answers. Its cost is fewer questions in flight or a longer deadline. [What the rule allows on the Pi](../results.md#what-the-start-up-rule-allows-on-the-pi-a-model-24-nov): at the deadline used, a single pending question, and the rule predicts both protocol 10 arms.
+- **A deadline that fits every waiting check.** The control with a longer deadline gave nothing to read. The general form is a start-up rule, below.
 - **One pending question** (`--max-pending 1`) leaves no choice, but the second of two simultaneous questions is turned away at once with `unavailable` (the log records it as busy).
 - **The failure cap** slows the channel but doesn't stop it, and the receiver can see which pairs it erased.
 - **Checking strictly in admission order doesn't stop it.** The server withholds the oldest answer: that request fails, and the wait also fails the one behind it. It does take away the free lever, since the server must now spoil or delay an answer, and those failures count against the cap.
+
+### The start-up rule
+
+Refuse to start unless max_pending x C + A <= D, where C is a time limit per check, A the time allowed for an answer to arrive and D the deadline. An answer that arrives in time then waits behind at most max_pending - 1 checks of at most C each, whatever the server does with the others. With the Pi's check times the rule predicts both protocol 10 arms, and it says how many questions may wait at each deadline:
+
+{{#include ../results.md:capacity-rule}}
+
+This is a design, not a tested defence. The endpoint has no per-check limit yet, and the rule hasn't been tested against a server that withholds, delays or spoils answers. At real-model size C is far longer: FlashProve's full-size check takes several times the Pi's small one ([Timing](timing.md#with-flashprove-an-idle-checker-and-a-busy-one)), so the same deadline fits fewer checks.
+
+### Pricing instead of blocking
 
 A logging design prices this choice instead of blocking it. In the FLI interlock prototype, the prover's frontend announces, for each response slot, which request it belongs to and the probability that its answer will be ready. A filled slot and an empty one are both charged from that probability, and anything withheld or missing is charged at the worst case, so withholding never lowers the charge ([technical report](https://github.com/JamesPetrie/interlock/blob/a0481f8822afc4839d1603593c802da8b632823d/report/interlock-technical-report.md#62-response-schedules), §6.2 and §7.3). That probability is their counterpart to our deadline: scheduling late keeps the charge low and the latency high.
 
