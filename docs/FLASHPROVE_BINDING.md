@@ -88,9 +88,9 @@ Every message has one canonical encoding; anything else is refused.
   owner-only and read-only, and removed after the check whatever its outcome.
 - The endpoint starts its own binary in `--flashprove-child` mode, in a new process group with an empty
   environment. That process asks to be killed if the checking thread dies, lowers its limits (CPU
-  seconds = the whole seconds left before the release, at least 1; 256 MiB of address space; no file
+  seconds = the whole seconds left before the answer must be decided, at least 1; 256 MiB of address space; no file
   growth; 64 open files; no core dumps), confines itself, then becomes `cp_verify`, whose stage
-  processes inherit all of it. At the deadline the whole group is killed. Standard output and error
+  processes inherit all of it. The whole group is killed when the check ends or when its time runs out, whichever comes first (before 23 Nov only when time ran out, so a verifier's child could outlive its check: K60). Standard output and error
   together are capped at 64 KiB; any standard error makes the check an error.
 - Landlock: read access beneath the private directory, the system library directories (`/lib`,
   `/lib64`, `/usr/lib`, `/usr/lib64`, whichever exist) and `/etc/ld.so.cache`; execute access to the
@@ -104,7 +104,7 @@ Every message has one canonical encoding; anything else is refused.
   the verifier uses, so file flags settable through it on a read-only descriptor stay possible), checked
   against the kernel's own call table; sockets, socket pairs,
   connect, bind, listen, accept;
-  ptrace and reading or writing other processes' memory; `kill` and pidfd signals; new sessions and
+  ptrace and reading or writing other processes' memory; `kill`, `tkill`, `tgkill`, queued signals and pidfd signals; `prlimit64` on any process but its own; System V and POSIX message queues, semaphores and shared memory; new sessions and
   process groups; namespaces (`unshare`, `setns`, namespace flags on `clone`); mounts and `chroot`;
   BPF, perf events, userfaultfd, io_uring, keys, module loading, `kexec_load`; `memfd_create`,
   `execveat` and `open_by_handle_at`. None of these is in a traced whole call, on the VM or the Pi.
