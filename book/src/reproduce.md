@@ -104,6 +104,36 @@ There is no login. Build and flash the image; its endpoint starts at boot. Run `
 
 Image experiments and commands are pre-registered in `docs/EXPERIMENT_PROTOCOL_2.md`.
 
+## FlashProve on the Pi (protocols 9-12)
+
+These runs need a Pi on its stock card with `~/p01-fp` holding the endpoint's dynamic build, `cp_verify` built from FlashProve at its pinned commit, `device/flashprove_small.pins` and FlashProve's `examples/accepted-proof` (the full list is in `docs/FLASHPROVE_BINDING.md`). The registered commands for each protocol are in `docs/EXPERIMENT_PROTOCOL_6.md` (9-11) and `docs/EXPERIMENT_PROTOCOL_7.md` (12). In short:
+
+```sh
+export CONFINE=seccomp-only PY=.venv/bin/python
+device/flashprove_gate.sh                      # the device gate, on the same boot as a protocol
+device/flashprove_protocols.sh 10              # 9, 10, 11 or 12; writes runs/p<N>_<UTC time>
+python3 observer/protocol10.py runs/p10_<time>
+python3 observer/protocol12.py runs/p12_<time> --gate runs/fp_gate_<time>
+```
+
+## Re-running the later analyses
+
+Each of these reads saved runs; the raw runs aren't in the repository.
+
+```sh
+# what the held-out decoder could have seen on a run's own honest noise
+python3 observer/sensitivity.py runs/p9_<time>/p9_H1.trace.jsonl runs/p9_<time>/p9_H2.trace.jsonl --seed 91
+# release lateness and check time by result, from the endpoint's trace
+python3 observer/by_result.py runs/fp_gate_pi_<time> --pool
+# capture times per connection, then the held-out decoder on one run
+python3 observer/pcap_trace.py runs/p7/isolated_runs.pcap --split runs/p7/iso
+python3 observer/jitter_test.py runs/p7/iso_0.jsonl BITS --heldout 2000
+# a failure-cap run, with the reading that knows the cap's rule
+python3 observer/cap_check.py runs/p3/fp_cap_64_1_64.trace.jsonl BITS --cap 64 1 64
+# cp_verify on FlashProve's full-size proof and broken copies (Linux, about 8 GB of memory)
+python3 device/flashprove_check_times.py CP_VERIFY FlashProve/examples/full-size OUT
+```
+
 ## Server modes
 
 `prover/server.py --mode` supports `honest`, `drop`, `delay`, `tamper_output`, `replay`, `duplicate`, `wrong_seq`, `oversize`, `garbage` and `flood`. Flood repeats each answer `--batch` times.

@@ -4,6 +4,7 @@
 > - The server hides a known message; an observer outside tries to read it back.
 > - Statistical tests and honest control runs help distinguish signals from noise.
 > - "Not detected" means no signal was found by this test, not proof that nothing leaks.
+> - So for a "not detected" we also measure what the test could have seen, by adding a known shift to the same run's honest replies.
 
 ## Plant a known message
 
