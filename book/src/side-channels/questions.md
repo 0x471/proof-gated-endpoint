@@ -64,7 +64,11 @@ Timing behaviour does depend on the hardware and operating system, so the stock 
 
 Yes, but only after addressing content choice. Sampling chooses among possible tokens, or text pieces. If the proof accepts several choices that the server can control, content may carry a message. Fixing randomness, arithmetic and other settings can remove that choice; another approach bounds residual information.
 
-Our deterministic toy model does not test either extension to real language models. See [Choosing among valid answers](answer-choice.md), including the limits of the systems compared there.
+Our deterministic models (EZKL's toy model, and FlashProve's small model under exact match) don't test either extension to real language models. See [Choosing among valid answers](answer-choice.md), including the limits of the systems compared there.
+
+## Your FlashProve runs used a small model with made-up weights. Do the results hold for a real model?
+
+The proofs were real and checked by the real verifier; the model, its size and the traffic were synthetic. Findings about the endpoint's own logic carry over: order turning into failures, the start-up rule, a check's length following where the proof is broken (also measured on FlashProve's full-size proof), the failure cause in the release time, and the failure cap. The sizes of the timing effects belong to this device and setup. [What the evidence covers](../evidence-scope.md) goes through each finding.
 
 ## What do timing and ordering attacks look like in practice?
 
