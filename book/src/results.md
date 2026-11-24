@@ -672,6 +672,24 @@ A model, not a tested defence:
 - **What the table shows.** At the 10 s deadline of protocols 11 and 12 the rule allows a single pending question, against the 8 those runs used. Those runs measured load, not order, so this doesn't change their readings. Throughput falls to max_pending answers per deadline: one every 10 s at D = 10 s.
 - **C has to be enforced.** The rule's guarantee needs the endpoint to stop a check at C. It doesn't yet: it stops a check only at the request's deadline. Shorter checks don't break the bound, but the server can still choose how long each check runs. On the Pi a rejected proof took 2.6 to 4.9 s depending on what was wrong with it, against 5.2 s for an accepted one (gate logs, per arm with `observer/by_result.py`, exploratory). That choice moves when the checker is busy, the lever behind the load result below.
 
+### FlashProve at full size: check times in a VM (24 Nov)
+
+What do a real-size check's time and memory look like, and does a rejection's time depend on where the proof is wrong at that size too?
+
+FlashProve ships a genuine proof at Llama 4 Maverick's size on made-up weights. A two-gigabyte Pi 4 can't check it, so `device/flashprove_check_times.py` ran the pinned `cp_verify` (`25c4a614`, FlashProve `9e2bdd8f`) on it in the laptop's aarch64 VM (6 vCPUs, 8 GB). It used the stored proof and copies broken in different places, in a shuffled order, two runs. Exploratory; raw output in `runs/fullsize_vm_20261124/`.
+
+<!-- ANCHOR: fullsize-check-times -->
+| Proof sent | Verdict | Time per check (both runs) |
+|---|---|---|
+| The stored full-size proof | YES, 6 of 6 | 17.2-18.6 s |
+| One bit flipped 10 % into the proof | refused, 4 of 4 | 3.4-3.8 s |
+| One bit flipped halfway | refused, 4 of 4 | 10.0-10.7 s |
+| One bit flipped 90 % into the proof | refused, 4 of 4 | 17.2-20.0 s |
+| The request's first word or last continuation word changed | refused, 8 of 8 | 2.3-2.8 s |
+<!-- ANCHOR_END: fullsize-check-times -->
+
+The largest process peaked at 3,363 MiB (about 3.5 GB), close to FlashProve's own figure and more than the Pi has. So the lever seen on the Pi's small proof holds at full size and is wider: by choosing where to break a proof, a server sets a check's length anywhere from about 2 s to about the full check time. For the start-up rule, a full-size check limit C on this machine is about 20 s, so a 10 s deadline can't fit even one check, and one pending question needs a deadline of about 20 s plus the arrival time.
+
 ### Load near a release (21 Nov, protocol 11)
 
 Registered before any data, on the same boot as protocol 9. One request every 7 seconds; for the straddle code, answer k arrives a second before (bit 1) or half a second after (bit 0) request k-1's release. 512 code bits against 512 analyzed honest paced replies with the same labels, blocks ABBA; deadline 10. Each condition ran 514 requests; the terminal reply of each block was excluded. All arms valid, no throttling.

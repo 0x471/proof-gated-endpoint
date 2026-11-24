@@ -24,7 +24,7 @@
 | Order turns into failures | One checker; a check's time against the deadline | Yes, and more easily: a full-size check takes far longer than the small one |
 | The start-up rule (pending questions × check limit + arrival time within the deadline) | Arithmetic on the queue | Yes, with the real check limit |
 | The failure cause showed in the release time (K58) | The endpoint's release code | Yes; it doesn't depend on the proof. Fixed in software |
-| A check's length depends on what's wrong with the proof | Where the verifier first finds the fault | Measured on the small proof on the Pi, and on the full-size proof in a VM ([Measurements](results.md#flashprove-at-full-size-check-times-in-a-vm-24-nov)) |
+| A check's length depends on what's wrong with the proof | Where the verifier first finds the fault | Yes, and more widely: on FlashProve's genuine full-size proof (in a VM, since the Pi can't hold it), a rejection took anything from a small fraction of an accepted check to nearly all of it, depending on where the proof was broken ([Measurements](results.md#flashprove-at-full-size-check-times-in-a-vm-24-nov)) |
 | Load near a release reached the client | The checker and the release sharing the Pi's processor | The mechanism, yes. The size, no: a full-size check needs more memory than this Pi has, and would load it differently |
 | Timing through fixed release | This device's release loop and noise | Device-specific; measure again on any other device |
 | The failure cap and halt | The cap's rule and counting | Yes; independent of the proof and the device |
