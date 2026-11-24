@@ -264,11 +264,45 @@ def load_p11(p11: Path) -> str:
     return svg(W, 264, body)
 
 
+
+def load_p12(p12: Path) -> str:
+    """Protocol 12: release lateness by bit, unpinned (U) against the release step on CPU 0 (P)."""
+    def late(arm):
+        pairs = lateness(jsonl(p12 / f"{arm}.endpoint.jsonl"), (p12 / f"{arm}.bits").read_text().strip())
+        return [x for x, b in pairs if b == "1"], [x for x, b in pairs if b == "0"]
+
+    def pooled(arms):
+        ones, zeros = [], []
+        for arm in arms:
+            a1, a0 = late(arm)
+            ones, zeros = ones + a1, zeros + a0
+        return ones, zeros
+
+    su1, su0 = pooled(["p12_SU1", "p12_SU2"])
+    sp1, sp0 = pooled(["p12_SP1", "p12_SP2"])
+    hu1, hu0 = late("p12_HU")
+    hp1, hp0 = late("p12_HP")
+    W, x0, x1, lo, hi = 800, 290, 560, 0.0, 0.6
+    body = [text(20, 24, "Load near a release, with and without the release step on its own CPU (protocol 12)",
+                 14, weight="bold")]
+    rows = [("shared CPUs, straddle, bit 1", su1, ONE), ("shared CPUs, straddle, bit 0", su0, ZERO),
+            ("release on CPU 0, straddle, bit 1", sp1, ONE), ("release on CPU 0, straddle, bit 0", sp0, ZERO),
+            ("shared CPUs, honest, label 1", hu1, ONE), ("shared CPUs, honest, label 0", hu0, ZERO),
+            ("release on CPU 0, honest, label 1", hp1, ONE), ("release on CPU 0, honest, label 0", hp0, ZERO)]
+    body += strips(x0, x1, 44, rows, lo, hi)
+    y = 44 + len(rows) * 34 + 8
+    body += axis(x0, x1, y, lo, hi, "release lateness: sent minus target, ms (endpoint's clock)")
+    body.append(text(20, y + 52, "Bit 1 times the next answer so its check is running at this reply's release; bit 0 "
+                     "starts it just after. Readings: book, Measurements, protocol 12.", 11, color=MUTED))
+    return svg(W, y + 66, body)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--p9", type=Path, required=True)
     ap.add_argument("--p10", type=Path, required=True)
     ap.add_argument("--p11", type=Path, required=True)
+    ap.add_argument("--p12", type=Path, help="also draw protocol 12 (load-p12.svg)")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
@@ -276,6 +310,9 @@ def main(argv=None):
                           ("timing-p9.svg", timing_p9(a.p9)), ("load-p11.svg", load_p11(a.p11))):
         (a.out / name).write_text(content)
         print(a.out / name)
+    if a.p12:
+        (a.out / "load-p12.svg").write_text(load_p12(a.p12))
+        print(a.out / "load-p12.svg")
 
 
 if __name__ == "__main__":

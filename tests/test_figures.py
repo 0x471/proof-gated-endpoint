@@ -32,3 +32,18 @@ def test_all_figures_are_valid_svg(tmp_path):
     assert names == ["load-p11.svg", "order-to-failure.svg", "protocol10-arms.svg", "timing-p9.svg"]
     for p in tmp_path.glob("*.svg"):
         ET.parse(p)
+
+
+
+def test_protocol_12_figure_draws_every_arm(tmp_path):
+    import json
+    sys.path.insert(0, str(ROOT / "tests"))
+    from test_protocol12 import block
+    import protocol12
+    for name in protocol12.ARMS:
+        a = block("01" * 8)
+        (tmp_path / f"{name}.endpoint.jsonl").write_text("".join(json.dumps(r) + "\n" for r in a["records"]))
+        (tmp_path / f"{name}.bits").write_text(a["bits"] + "\n")
+    svg = figures.load_p12(tmp_path)
+    ET.fromstring(svg)
+    assert svg.count("n 16, median") == 4 and svg.count("n 8, median") == 4  # pooled code blocks, single honest arms
