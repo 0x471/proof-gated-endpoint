@@ -8,10 +8,10 @@
 | Changed answer content | Blocked by proof | Blocked | About 0.19 s per check on the Pi (0.24 s in the Python reference); 4.98-5.13 s for FlashProve's verifier alone |
 | Reply order | Leaks | Tested ordering code blocked: replies follow question order | A slow reply delays later ones |
 | Reply timing | Leaks | Much reduced. Fixed release prevents early replies; a small trace remained without spin, read by a trained decoder. With spin, two 512-answer tests were inconclusive on stock OS and one found nothing on the stripped image | 4.0 s per answer instead of about 0.8 s |
-| Chosen failures | Leaks | Cap: 8 of 32 planted bits read by the registered decoder, 16 by one that knows the cap's rule (exploratory, 23 Nov), instead of 32/32. Stopping at the first failure: where it stopped stays readable, here the first 4 of 32 bits (at most 7.0 bits, once); pre-registered, 2 Nov | Cap: 54 of 128 answers ok instead of 120 during continued failures; an honest server lost none in one 128-answer run. Stopping answers nothing after the first failure |
+| Chosen failures | Leaks | Cap: 8 of 32 planted bits read by the registered decoder, 16 by one that knows the cap's rule (exploratory, 23 Nov), instead of 32/32. Stopping at the first failure: where it stopped stays readable, here the first 4 of 32 bits (one run, which stopped at the first answer; at most 7.0 bits, once); pre-registered, 2 Nov | Cap: 54 of 128 answers ok instead of 120 during continued failures; an honest server lost none in one 128-answer run. Stopping answers nothing after the first failure |
 | FlashProve: reply timing | Leaks: arrival release, positive control decoded | Fixed release with no check running at the release: a 1 s timing code not detected at 512 replies, one boot, laptop not idle (protocol 9); on that run's own noise the decoder catches a 0.2 ms shift in 96.5 % of draws (exploratory) | Every reply waits the deadline of 10 s |
 | FlashProve: order turned into failures | Not applicable | Leaks with every proof valid: when two answers wait and the deadline fits one check, answer order picks the failing request, 128 of 128 bits (protocol 10). A deadline that fits both checks: nothing decoded. Cap: 54 bits per 256 requests | A deadline that fits every waiting check (12 instead of 7.5 s for pairs), or one pending question: 128 of 256 turned away |
-| FlashProve: load near a release | Not applicable | Leaks: a check started about 1 s before another reply's release delayed it by about 0.21 ms on the endpoint's clock, and a client decoded the code (null p 0.0005, protocol 11, laptop not idle). Protocol 12 repeats it with a defence | Not measured |
+| FlashProve: load near a release | Not applicable | Leaks: a check started about 1 s before another reply's release delayed it by about 0.21 ms on the endpoint's clock, and a client decoded the code (null p 0.0005, protocol 11, laptop not idle). Protocol 12 repeats it with the release step pinned to its own core | Not measured |
 | Failure cause in the release time | Not applicable | Visible in the endpoint's own trace, found 23 Nov in earlier logs (no decoder run): a reply whose check ran out of time left about 0.5-2 ms after its release time, a rejected or accepted one about 0.1 ms, though every failure reads `unavailable`. Fixed in software, not yet on the Pi | 5 ms less checking time |
 <!-- ANCHOR_END: findings -->
 
@@ -44,7 +44,7 @@ This page is the project's lab record, in the order the work happened. It holds 
 | 4 | 2 Nov, hardened image | Does a check overlapping a release move it? | not detected (p 0.58), but insensitive below about 1 ms | [Load and several clients](#load-and-several-clients-on-the-hardened-image-2-nov-protocols-4-and-5) |
 | 5 | 2 Nov, hardened image | Does a timing code get through with three clients? | inconclusive (p 0.0175) | [Load and several clients](#load-and-several-clients-on-the-hardened-image-2-nov-protocols-4-and-5) |
 | 6 | 4 Nov, freeze candidate image | The same, with six times the answers | inconclusive (p 0.043) | [Three clients](#three-clients-with-six-times-the-answers-4-nov-protocol-6) |
-| 7 | 3 Nov, hardened image | Does giving the release loop its own CPU remove a trace? | not detected in either condition | [Its own CPU](#giving-the-release-loop-its-own-cpu-3-nov-protocol-7) |
+| 7 | 3 Nov, experiment image | Does giving the release loop its own CPU remove a trace? | not detected in either condition | [Its own CPU](#giving-the-release-loop-its-own-cpu-3-nov-protocol-7) |
 | 8 | registered, never run | The frozen image's timing | - | [What these results don't show](#what-these-results-dont-show) |
 | 9 | 21 Nov, stock card, FlashProve | Does a timing code get through fixed release with an idle checker? | not detected (p 0.55); the decoder catches a 0.2 ms shift in 96.5 % of draws (exploratory) | [Timing through fixed release](#timing-through-fixed-release-21-nov-protocol-9) |
 | 10 | 21 Nov, stock card, FlashProve | Does answer order leak, directly or through failures? | order: not detected (a constant); order to failure: leak shown, 128 of 128 bits | [Order and order to failure](#reply-order-and-order-to-failure-21-nov-protocol-10) |
@@ -363,7 +363,7 @@ The primary held-out decoder missed 118 and 113 of 256, or 46 % and 44 %. Its re
 
 The registered rule calls a residue only below p = 0.01, and "not detected" only above 0.05. Hence the verdict is inconclusive. Its better half got 143 of 256 right, about 56 %, against 72-75 % without spin at n = 128 on 19 Oct.
 
-The Rust endpoint repeated the test on 29 Oct (p = 0.0325, inconclusive again). Taken together with Fisher's method, a combination chosen after the runs and not registered, the two give p ≈ 0.010: chance is the weaker reading, though this says neither how large the trace is nor which run carries it.
+The Rust endpoint repeated the test on 29 Oct (p = 0.0325, inconclusive again). Taken together with Fisher's method, a combination chosen after the runs and not registered, the two give p ≈ 0.010. That pair is a selection: it leaves out the same protocol's third run, on the stripped image (p = 0.50), and the two runs used different endpoints (Python and Rust). With all three runs the combination gives p ≈ 0.023. Either way it says neither how large the trace is nor which run carries it.
 
 This does not show the channel is gone or bound a cleverer observer. Separate days also cannot show that spin caused the difference. Idle wake-up latency is an unisolated hypothesis. Complete output: `docs/results/2026-10-20_spin5_512.md`.
 
@@ -434,7 +434,7 @@ Does the residue go away when the event loop has a CPU of its own and every proo
 | Isolated (`isolcpus=3`, release loop on CPU 3) | 0.53 / 0.52 | 0.86 | 0.14 | -0.006 ms (0.93) | not detected |
 <!-- ANCHOR_END: own-cpu -->
 
-The reading was fixed in advance: with nothing detected under shared, the isolated condition can't show an improvement, so the question stays open. Unlike the stock system earlier, this hardened image showed no residue at spin 0 at this sample size; protocol 2 is the registered test of why.
+The reading was fixed in advance: with nothing detected under shared, the isolated condition can't show an improvement, so the question stays open. Unlike the stock system earlier, this hardened image showed no residue at spin 0 at this sample size; protocol 2, registered to test why, was never run.
 
 <details><summary>Secondary measures, captures and deviations</summary>
 
@@ -486,7 +486,7 @@ These short checks tested the new runner and several-client observer. They used 
 | 3 connections, server answers each round in a chosen order (8 bits), immediate release | 8/8 bits read back from the order replies arrived across connections |
 | The same, arrival release | decoded bits constant (`00000000`): the order across connections didn't follow the server |
 
-The chosen order reached the observer across connections under immediate release. Arrival order stopped this code in this run: 8 bits per rule, with all three clients on one machine. The planned two-client deadline-pressure experiment remains the substantive test.
+The chosen order reached the observer across connections under immediate release. Arrival order stopped this code in this run: 8 bits per rule, with all three clients on one machine. The planned two-client deadline-pressure experiment, the substantive test, was not run; protocol 10 later tested order with one client and slow checks.
 
 ### Load and several clients on the hardened image (2 Nov, protocols 4 and 5)
 
@@ -524,7 +524,7 @@ Does the 0.1 s timing code get through fixed release when three clients ask at o
 | Without the delayed round (exploratory, declared before analysis) | 0.47 / 0.49 | 0.042 | 0.77 | +0.029 ms (0.08) | inconclusive |
 <!-- ANCHOR_END: clients-p6 -->
 
-The reading was fixed in advance: inconclusive again means the question stays open. Both three-client tests landed between the rule's thresholds. Each alone fits a very small trace or chance; taken together (Fisher's method, chosen after the runs, not registered) they give p ≈ 0.006, which leans towards a very small trace. Without the delayed round, the data allow a shift of at most 0.06 ms, at most 0.007 bit per answer under the Gaussian model, or about 19 bits an hour at three clients.
+The reading was fixed in advance: inconclusive again means the question stays open. Both three-client tests landed between the rule's thresholds. Each alone fits a very small trace or chance; taken together (Fisher's method, chosen after the runs, not registered) they give p ≈ 0.006. Protocol 6's registration said its data would not be pooled with protocol 5's, and the two ran on different images, so this combination is exploratory only and decides nothing. Without the delayed round, the data allow a shift of at most 0.06 ms, at most 0.007 bit per answer under the Gaussian model, or about 19 bits an hour at three clients.
 
 <details><summary>What disturbed the runs, and the captures</summary>
 
@@ -657,7 +657,7 @@ With the checker idle at the release, the registered decoder did not detect the 
 | 0.5 ms or more | 200 (100 %) |
 <!-- ANCHOR_END: protocol-9-sensitivity -->
 
-So with no check running at a release, any client-visible shift that the 1 s code left was most likely below about 0.1-0.2 ms in this run, if it acted as an additive shift; a residue of another shape isn't covered. Protocol 11's 0.21 ms on the endpoint's clock is on that scale.
+So with no check running at a release, an additive client-side shift of 0.2 ms would have been detected in 96.5 % of draws and one of 0.1 ms in 71 %; a residue of another shape isn't covered. Protocol 11's 0.21 ms is a median difference on the endpoint's clock, not a client-side mean shift, so the comparison is only of scale.
 
 ### Reply order and order to failure (21 Nov, protocol 10)
 
@@ -679,7 +679,7 @@ The reply-order invariant held. With two answers waiting and a deadline that fit
 
 ### What the start-up rule allows on the Pi (a model, 24 Nov)
 
-The start-up rule from [Order](side-channels/order.md) is max_pending x C + A <= D. Here C is a limit per check, A the time allowed for an answer to arrive, and D the deadline. With C = 5.5 s (above every check measured on the Pi, which took at most 5.27 s) it predicts both protocol 10 arms. For pairs at D = 7.5 s, two checks need 11 s, so the rule fails, and the arm leaked 128 of 128 bits. At D = 12 s the pair fits (11.5 s with A = 0.5 s), and nothing was decoded.
+The start-up rule from [Order](side-channels/order.md) is max_pending x C + A <= D. Here C is a limit per check, A the time allowed for an answer to arrive, and D the deadline. With C = 5.5 s (above every check in the endpoint's traces on the Pi: 3,169 accepted checks, at most 5.27 s; `cp_verify` run alone once took 8.81 s three minutes after boot, so an enforced C would need a margin or a warm-up) it is consistent with both protocol 10 arms, a fit made on 24 Nov to data from 21 Nov. For pairs at D = 7.5 s, two checks need 11 s, so the rule fails, and the arm leaked 128 of 128 bits. At D = 12 s the pair fits with A = 0.5 s (11.5 s), and nothing was decoded; with A = 2 s the rule would forbid that arm too.
 
 <!-- ANCHOR: capacity-rule -->
 | Deadline D | Most pending questions the rule allows, A = 0.5 s | A = 2 s |
@@ -746,7 +746,7 @@ Under fixed release with spin, a reply was meant to leave at its release time wh
 | Protocol 10 with the cap | 57, median 0.59 ms | none | 54, median 0.10 ms |
 <!-- ANCHOR_END: failure-cause-timing -->
 
-Exploratory: no test was registered and no decoder was run. In the gates every deadline reply left later than every rejected one. On the laptop, an end-to-end test with a silent server (`test_fixed_release_sends_silent_and_rejected_failures_alike`, run with `PGE_TIMING=1`; 10 deadlines and 10 rejects, alternating) gave medians of 1.12 ms for deadlines against 0.05 ms for rejects with the code before the fix. With the fix, it passes: both medians are under 0.5 ms and within 0.25 ms of each other. A server that chooses between sending a bad proof and letting a check run out of time can therefore add a second symbol to each failure, for an observer who can resolve about a millisecond, though all three outcomes read `unavailable`. The software fix (23 Nov) makes every answer decided `spin` before its release under fixed release, so every reply is held when the spin starts; it is not yet on the Pi. Without spin, every release still waits on the same coarse wake-up, rounded up to whole milliseconds; reading the code, the server can shift where in that millisecond a release lands by when it sends bytes, but this was not measured.
+Exploratory: no test was registered and no decoder was run. In the gates every deadline reply left later than every rejected one. On the laptop, an end-to-end test with a silent server (`test_fixed_release_sends_silent_and_rejected_failures_alike`, run with `PGE_TIMING=1`; 10 deadlines and 10 rejects, alternating) gave medians of 1.12 ms for deadlines against 0.05 ms for rejects with the code before the fix. With the fix, it passes: both medians are under 0.5 ms and within 0.25 ms of each other. A server that chooses between sending a bad proof and letting a check run out of time can therefore add a second symbol to each failure, for an observer who can resolve about a millisecond, though all three outcomes read `unavailable`. The software fix (23 Nov) makes every answer decided `spin` before its release under fixed release, so every reply is held when the spin starts; it is not yet on the Pi. The laptop test passes with a tolerance of 0.25 ms and a silent server, so no check was running at the deadline; a check that runs out of time keeps the checker busy until the spin starts, which protocol 11 shows can delay a release, so a residual difference on the Pi is untested. Without spin, every release still waits on the same coarse wake-up, rounded up to whole milliseconds; reading the code, the server can shift where in that millisecond a release lands by when it sends bytes, but this was not measured.
 
 ## What these results don't show
 

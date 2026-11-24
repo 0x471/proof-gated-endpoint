@@ -5,7 +5,7 @@
 > - For admitted questions, the endpoint writes replies in admission order.
 > - This removes the server's choice of write order; timing and immediate refusals need separate controls.
 > - With FlashProve's slower checks, answer order can still choose which request runs out of time: order turned into failures.
-> - A deadline that fitted every waiting check left nothing to read. A start-up rule that sizes the deadline to the queue should close it at the price of fewer questions in flight; it is a design, not yet tested against a hostile server. At real-model size checks are far longer, so the price is higher.
+> - With a deadline that fitted every waiting check, no request failed, so the failure code had nothing to carry. A start-up rule that sizes the deadline to the queue should close it at the price of fewer questions in flight; it is a design, not yet tested against a hostile server. At real-model size checks are far longer, so the price is higher.
 
 ## How the attack works
 
@@ -71,7 +71,7 @@ Refuse to start unless max_pending x C + A <= D, where C is a time limit per che
 
 {{#include ../results.md:capacity-rule}}
 
-This is a design, not a tested defence. The endpoint has no per-check limit yet, and the rule hasn't been tested against a server that withholds, delays or spoils answers. At real-model size C is far longer: in the laptop's VM a full-size check alone took longer than the deadline used on the Pi ([Measurements](../results.md#flashprove-at-full-size-check-times-in-a-vm-24-nov)), so that deadline fits none.
+This is a design, not a tested defence. The endpoint has no per-check limit yet, and the rule hasn't been tested against a server that withholds, delays or spoils answers. At real-model size C is far longer: in the laptop's VM a full-size check alone took longer than the deadline used on the Pi ([Measurements](../results.md#flashprove-at-full-size-check-times-in-a-vm-24-nov)), so that deadline fits none (the verifier alone, in a VM; the endpoint's checker memory limit is far below what a full-size check needs).
 
 ### Pricing instead of blocking
 

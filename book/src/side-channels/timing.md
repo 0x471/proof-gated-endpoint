@@ -2,9 +2,9 @@
 
 > **In short**
 > - The server can answer fast or slow on purpose; reply times then carry bits. Fixed release gives every reply a public target and stops early replies.
-> - With no check timed to hit a release, no registered test showed a leak, though four were inconclusive. The FlashProve test was sensitive enough to see a shift the size the load test later found.
+> - With no check timed to hit a release, no registered test showed a leak, though four were inconclusive. In an exploratory check, the FlashProve test would have caught an added client-side shift of a fifth of a millisecond in nearly every draw ([sensitivity](#with-flashprove-an-idle-checker-and-a-busy-one)).
 > - The server still shapes the load: a check running near a release delayed it enough for a client to read, and how long a check runs follows where the server breaks its proof.
-> - A failure's cause used to show in its release time; that is fixed in software. Measurements can't prove a timing channel is gone.
+> - A failure's cause used to show in its release time. The code path is fixed in software, tested only on the laptop with a silent server. Measurements can't prove a timing channel is gone.
 
 ## How the attack works
 
@@ -69,7 +69,7 @@ Fixed release stops replies leaving early, but a reply can leave a little late w
 
 {{#include ../results.md:fullsize-check-times}}
 
-So the server picks both when the checker is busy and for how long, the two levers behind the load result.
+So the server picks when the checker is busy and, at the cost of a counted failure, for how long. The load result used only the first lever: every answer in it was valid.
 
 ## The cause of a failure in its release time
 
@@ -77,7 +77,7 @@ Fixed release promises that every reply leaves at its target. The code kept that
 
 {{#include ../results.md:failure-cause-timing}}
 
-A server that chooses between sending a bad proof and letting a check run out of time can therefore add a second symbol to each failure. Since 23 Nov every answer must be decided before the busy-wait starts, so every reply leaves the same way (K58). The fix is tested in software and in a Linux VM; the Pi experiments used the earlier binary.
+A server that chooses between sending a bad proof and letting a check run out of time could therefore add a second symbol to each failure (exploratory: no decoder was run). Since 23 Nov every answer must be decided before the busy-wait starts, so both kinds of failure take the same code path (K58). The fix was tested on the laptop with a silent server, where no check runs at the deadline; the Pi experiments used the earlier binary. A check that runs out of time still keeps the checker busy until just before the release, which protocol 11 shows can delay it, so a smaller difference may remain.
 
 ## Earlier tests with the toy model
 
@@ -111,7 +111,7 @@ Spin might reduce dependence on the processor's earlier state. The runs below do
 
 ### Load and several users
 
-A server could also try to delay releases indirectly: time its answers so that a proof check runs exactly when another reply is due, or exploit several users at once. Two registered tests looked at this on the stripped image:
+A server could also try to delay releases indirectly: time its answers so that a proof check runs exactly when another reply is due, or exploit several users at once. Two registered tests looked at this on the hardened image:
 
 {{#include ../results.md:load-and-clients}}
 

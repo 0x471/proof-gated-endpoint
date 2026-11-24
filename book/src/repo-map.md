@@ -92,6 +92,8 @@ Side experiments that are no longer used (a Rust EZKL checker and an S-two check
 | `observer/sleep_vs_fixed.py` | Compare random-sleep and fixed-release models. |
 | `observer/analyze_matrix.py` | Summarise release-rule experiments. |
 | `observer/jitter_test.py` | Test whether remaining timing follows planted bits. |
+| `observer/sensitivity.py` | How large a shift the held-out decoder catches, on a run's own honest noise (exploratory). |
+| `observer/by_result.py` | Release lateness and check time by result, from the endpoint's trace. |
 | `observer/shift_bound.py` | How much a mean-shift timing code could carry, given a run. |
 | `observer/estimate.py` | Mutual information in bits per answer, null and interval; synthetic `--selftest`. |
 | `observer/order_experiment.py` | Local ordering experiment. |
@@ -103,6 +105,7 @@ Side experiments that are no longer used (a Rust EZKL checker and an S-two check
 | Path | Purpose |
 |---|---|
 | `device/flashprove_contract.sh` | What `cp_verify` does with the stored proof and changed copies on this machine. |
+| `device/flashprove_check_times.py` | How long `cp_verify` alone takes on a proof and on copies broken in different places (exploratory; used for the full-size times in a VM). |
 | `device/flashprove_scenario.sh` | One FlashProve scenario: endpoint on the Pi, replay server and observer on the laptop; manifest with hashes, CPU settings and temperature. |
 | `device/flashprove_gate.sh` | The FlashProve integration gate on the Pi. Not a measurement. |
 | `device/flashprove_protocols.sh` | Runs protocols 9-12 in their registered order, with bits from registered seeds. |

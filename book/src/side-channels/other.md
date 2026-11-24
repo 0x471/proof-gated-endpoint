@@ -3,7 +3,7 @@
 > **In short**
 > - Fixed application replies remove direct control of their size and format.
 > - Fixed release removes the queue choice in the state model; logs retain other information.
-> - Network packets were captured in two EZKL runs only, where every reply looked the same; indirect effects weren't analysed.
+> - Network packets were captured in two EZKL protocols only (6 and 7), where every captured reply looked the same; indirect effects weren't analysed.
 
 ## Message size and format
 

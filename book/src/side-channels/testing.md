@@ -4,7 +4,7 @@
 > - The server hides a known message; an observer outside tries to read it back.
 > - Statistical tests and honest control runs help distinguish signals from noise.
 > - "Not detected" means no signal was found by this test, not proof that nothing leaks.
-> - So for a "not detected" we also measure what the test could have seen, by adding a known shift to the same run's honest replies.
+> - For two "not detected" results (protocols 4 and 9) we also measured what the test could have seen, by adding a known shift to the same run's honest replies; one of them turned out blind to small shifts.
 
 ## Plant a known message
 
@@ -18,6 +18,7 @@ The test server has one mode per channel:
 | `order_bits` | answers a batch of open questions in a chosen order |
 | `fail_position` | in each block of answers, makes exactly one fail; its position is the message |
 | `load_bits` | times its answers so a proof check runs right when another reply is due |
+| `straddle_bits` | times each answer so its check either spans the previous request's release or starts just after it (protocols 11 and 12) |
 
 These modes change behaviour, not the checked output values.
 

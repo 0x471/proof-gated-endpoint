@@ -3,7 +3,7 @@
 > **In short**
 > - The server can make chosen answers fail; which ones fail spells the message.
 > - Release timing alone does not hide which answers fail.
-> - A failure cap limits the channel with a counted bound, at a cost in availability. A receiver that knows the cap's rule still reads bits up to that bound, so the cap slows the channel; it doesn't close it.
+> - A failure cap limits the channel with a counted bound, at a cost in availability. A receiver that knows the cap's rule still reads bits within that bound, so the cap slows the channel; it doesn't close it.
 > - Halting at the first failure stops successful service and still shows where it stopped.
 > - With slow checks, the server can also choose failures with valid proofs only, through the order of its answers ([Order](order.md#with-slower-checks-order-turned-into-failures)).
 
@@ -75,7 +75,7 @@ A registered test on the Pi compared both:
 
 {{#include ../results.md:cap-vs-halt}}
 
-Each capped run matched the reference model reply for reply. The registered decoder reads a block only when exactly one of its replies failed. A decoder that knows the cap's rule also reads the block whose failure tripped the cap: twice as many bits, none wrong, and still within the bound. No answers were lost in the single honest control run. That does not show that honest faults could never trigger a cooldown. Full conditions are in [Measurements](../results.md#failure-cap-versus-stopping-2-nov-protocol-3).
+Each capped run matched the reference model reply for reply. The registered decoder reads a block only when exactly one of its replies failed. A decoder that knows the cap's rule (exploratory, written after the runs) also reads the block whose failure tripped the cap: twice as many bits, none wrong, and still within the bound. No answers were lost in the single honest control run. That does not show that honest faults could never trigger a cooldown. Full conditions are in [Measurements](../results.md#failure-cap-versus-stopping-2-nov-protocol-3).
 
 Which to choose is a policy decision. A cap resumes successful service after a cooldown and records a trip in the log; alerts are not built. A halt prevents successful replies until restart. The choice depends on whether losing service or losing a secret is worse.
 
@@ -85,7 +85,7 @@ The server doesn't need a broken proof to make a chosen request fail. With Flash
 
 ## How a logging device treats failures
 
-The FLI interlock prototype drops invalid packets silently, with no drop counters or status frames, so a dropped packet never leaves the node; an empty response slot is visible and charged instead ([security architecture](https://github.com/JamesPetrie/interlock/blob/a0481f8822afc4839d1603593c802da8b632823d/docs/security-architecture.md#3-timing-isolation-and-metadata-removal); [technical report](https://github.com/JamesPetrie/interlock/blob/a0481f8822afc4839d1603593c802da8b632823d/report/interlock-technical-report.md#74-what-a-challenged-slot-pays), §7.4). That suits a device that records and certifies traffic. The same lever appears in their paper's threat table on the other side of the protocol: a recomputation server that fails certificates selectively can encode one bit per challenge (Petrie, Muhlhauser and Drotos 2026, Appendix A). A gate that answers every admitted question has to send something, so this endpoint sends one uniform `unavailable` at the release time: the failure shows, its cause doesn't. Its timing didn't either until a review on 23 Nov found that a check that ran out of time left about a millisecond later than a rejected answer; that is fixed in software (K58).
+The FLI interlock prototype drops invalid packets silently, with no drop counters or status frames, so a dropped packet never leaves the node; an empty response slot is visible and charged instead ([security architecture](https://github.com/JamesPetrie/interlock/blob/a0481f8822afc4839d1603593c802da8b632823d/docs/security-architecture.md#3-timing-isolation-and-metadata-removal); [technical report](https://github.com/JamesPetrie/interlock/blob/a0481f8822afc4839d1603593c802da8b632823d/report/interlock-technical-report.md#74-what-a-challenged-slot-pays), §7.4). That suits a device that records and certifies traffic. The same lever appears in their paper's threat table on the other side of the protocol: a recomputation server that fails certificates selectively can encode one bit per challenge (Petrie, Muhlhauser and Drotos 2026, Appendix A). A gate that answers every admitted question has to send something, so this endpoint sends one uniform `unavailable` at the release time: the failure shows, its cause doesn't. Its timing didn't either until a review on 23 Nov found that a check that ran out of time left about a millisecond later than a rejected answer. The code path is fixed in software (K58) but not yet measured on the Pi.
 
 ## Restarts
 

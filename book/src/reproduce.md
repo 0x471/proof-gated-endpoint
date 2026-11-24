@@ -138,4 +138,4 @@ python3 device/flashprove_check_times.py CP_VERIFY FLASHPROVE/examples/full-size
 
 `prover/server.py --mode` supports `honest`, `drop`, `delay`, `tamper_output`, `replay`, `duplicate`, `wrong_seq`, `oversize`, `garbage` and `flood`. Flood repeats each answer `--batch` times.
 
-Leakage modes are `timing_bits`, `order_bits`, `fail_position` and `load_bits`, using `--bits`, `--slot` and `--batch`. Load also takes `--period`, `--deadline`, `--lead` and `--shift`. See the server's docstring.
+Leakage modes are `timing_bits`, `order_bits`, `fail_position`, `load_bits` and `straddle_bits` (protocols 11 and 12), using `--bits`, `--slot` and `--batch`. Load also takes `--period`, `--deadline`, `--lead` and `--shift`. See the server's docstring.

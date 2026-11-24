@@ -31,21 +31,21 @@ The endpoint holds two separate connections. Users connect to the endpoint. The 
 
 When an answer arrives, the endpoint reads it, checks the proof and keeps only the checked output numbers. It then writes a brand-new reply of a fixed size on the user's connection. The server's own bytes and packets never reach the user.
 
-So the server cannot directly choose the reply's encoding or copy its own packet headers to the user. Its behaviour can still affect timing and failures; packets were captured in two runs only, where every reply looked the same, and indirect effects weren't analysed.
+So the server cannot directly choose the reply's encoding or copy its own packet headers to the user. Its behaviour can still affect timing and failures; packets were captured only in protocols 6 and 7 (EZKL, hardened images), where every captured reply looked the same, and indirect effects weren't analysed.
 
 ## The channels at a glance
 
 | Channel | How the server signals | Our defence | Status |
 |---|---|---|---|
-| [Order](side-channels/order.md) | answers open questions in a chosen order | write admitted replies in admission order | the chosen write order is gone. With slow checks, answer order still picks which request runs out of time; a deadline that fitted both checks left nothing to read, and a rule sizing the deadline to the queue is designed, not tested |
+| [Order](side-channels/order.md) | answers open questions in a chosen order | write admitted replies in admission order | the chosen write order is gone. With slow checks, answer order still picks which request runs out of time; with a deadline that fitted both checks no request failed, and a rule sizing the deadline to the queue is designed, not tested |
 | [Timing](side-channels/timing.md) | answers fast for a 0, slow for a 1 | fixed release times, with a short busy-wait | with no check timed to hit a release, no registered test showed a leak; four were inconclusive (two with one client on stock systems, two with three clients); no general bound |
-| [Load and check length](side-channels/timing.md#with-flashprove-an-idle-checker-and-a-busy-one) | keeps the checker busy at chosen moments, and picks how long a check runs by where it breaks the proof | none yet; a release step on its own processor core is being tested (protocol 12) | a check near a release delayed it enough for a client to read; a check's length follows where the proof is broken, at full size too |
+| [Load and check length](side-channels/timing.md#with-flashprove-an-idle-checker-and-a-busy-one) | keeps the checker busy at chosen moments, and picks how long a check runs by where it breaks the proof | none yet; protocol 12 tests pinning the release step to its own core | a check near a release delayed it enough for a client to read; a check's length follows where the proof is broken, at full size too |
 | [Failures](side-channels/failures.md) | makes chosen answers fail | an optional failure cap with forced cooldowns, or a halt | the cap bounds the rate, but a decoder that knows its rule still reads bits; a halt shows where it stopped |
-| [Failure timing](side-channels/timing.md#the-cause-of-a-failure-in-its-release-time) | fails by staying silent or by sending a bad proof | every reply decided before the release step (since 23 Nov) | the old code let a failure's cause show in its release time; fixed in software, not yet on the Pi |
+| [Failure timing](side-channels/timing.md#the-cause-of-a-failure-in-its-release-time) | fails by staying silent or by sending a bad proof | every reply decided before the release step (since 23 Nov) | the old code let a failure's cause show in its release time; the code path is fixed in software, tested on the laptop only |
 | [Choosing among valid answers](side-channels/answer-choice.md) | picks which of several accepted answers to send | fix or bound output choice | not measured: our test relations have one output per encoded input (EZKL's toy model; FlashProve under its pinned exact-match policy) |
-| [Size, packets, queue and logs](side-channels/other.md) | varies format, packets, refusals or log events | fixed formats, fresh replies and release rules | direct choices restricted; packets captured in two runs only; the log's timing trace records the server's answer timing |
+| [Size, packets, queue and logs](side-channels/other.md) | varies format, packets, refusals or log events | fixed formats, fresh replies and release rules | direct choices restricted; packets captured in two protocols only; the log's timing trace records the server's answer timing |
 
-The first experiment on the Pi (EZKL, 19 Oct) compared immediate forwarding, arrival-order release and fixed release, with one run per table cell. It used one client; the ordering test kept several questions open on that connection. The fixed-release budget was 4 s. Later experiments refine every row of it:
+The first comparison of release rules on the Pi (EZKL, 19 Oct) compared immediate forwarding, arrival-order release and fixed release, with one run per table cell. It used one client; the ordering test kept several questions open on that connection. The fixed-release budget was 4 s. Later experiments refine every row of it:
 
 {{#include results.md:matrix}}
 

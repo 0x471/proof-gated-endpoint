@@ -20,7 +20,7 @@ That is the target, not an exact-time promise. When the endpoint accepts a quest
 
 ## The target is t + 4 s. Can't the accomplice see that?
 
-Mostly. The target depends on when the endpoint accepts the question, not on the answer, so the answer can't move it. The server's earlier answers can still delay when the endpoint accepts a question, and the target with it. Actual arrival can still vary, and that variation is what our [timing tests](timing.md#the-leftover-trace) examine.
+Mostly. The target depends on when the endpoint accepts the question, not on the answer, so the answer can't move it. An exploratory analysis suggests the server's earlier answers can still delay when the endpoint accepts a question, and the target with it. Actual arrival can still vary, and that variation is what our [timing tests](timing.md#the-leftover-trace) examine.
 
 ## What if an honest answer takes longer than 4 s?
 
@@ -36,7 +36,7 @@ Random delays blur a timing code but do not remove it. Replies near the edges of
 
 Our leading explanation is that the processor's state after idle time differs from its state just after checking a proof. This is not proven. Spin means staying awake and checking the clock in a loop near release time.
 
-With spin, no average shift was detected, but both decoder tests on the stock system were inconclusive, and taken together (a combination chosen after the runs) they lean towards a small trace. A run on the stripped image detected nothing; neither establishes absence of a channel. The runs do not isolate spin as the cause of the difference. See [Timing](timing.md#the-leftover-trace).
+With spin, no average shift was detected, but both decoder tests on the stock system were inconclusive, Combining those two (a choice made after the runs) points towards a small trace, but adding the third run of the same test weakens that ([details](../results.md#what-fixed-release-leaves)). A run on the stripped image detected nothing; neither establishes absence of a channel. The runs do not isolate spin as the cause of the difference. See [Timing](timing.md#the-leftover-trace).
 
 ## How do 4 failures carry 16 bits? And how does that scale?
 
@@ -68,7 +68,7 @@ Our deterministic models (EZKL's toy model, and FlashProve's small model under e
 
 ## Your FlashProve runs used a small model with made-up weights. Do the results hold for a real model?
 
-The proofs were real and checked by the real verifier; the model, its size and the traffic were synthetic. Findings about the endpoint's own logic carry over: order turning into failures, the start-up rule, a check's length following where the proof is broken (also measured on FlashProve's full-size proof), the failure cause in the release time, and the failure cap. The sizes of the timing effects belong to this device and setup. [What the evidence covers](../evidence-scope.md) goes through each finding.
+The proofs were real and checked by the real verifier; the model, its size and the traffic were synthetic. Findings about the endpoint's own logic carry over: order turning into failures, a check's length following where the proof is broken (also measured on FlashProve's full-size proof, with the verifier alone), the failure cause in the release time, and the failure cap. The start-up rule is a design, not a finding. The sizes of the timing effects belong to this device and setup. [What the evidence covers](../evidence-scope.md) goes through each finding.
 
 ## What do timing and ordering attacks look like in practice?
 
