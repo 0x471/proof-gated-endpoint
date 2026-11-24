@@ -5,7 +5,7 @@
 > - For admitted questions, the endpoint writes replies in admission order.
 > - This removes the server's choice of write order; timing and immediate refusals need separate controls.
 > - With FlashProve's slower checks, answer order can still choose which request runs out of time: order turned into failures.
-> - A deadline sized to the queue closes it, at the price of fewer questions in flight. At real-model size checks are far longer, so the price is higher.
+> - A deadline that fitted every waiting check left nothing to read. A start-up rule that sizes the deadline to the queue should close it at the price of fewer questions in flight; it is a design, not yet tested against a hostile server. At real-model size checks are far longer, so the price is higher.
 
 ## How the attack works
 

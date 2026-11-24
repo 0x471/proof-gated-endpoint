@@ -37,7 +37,7 @@ So the server cannot directly choose the reply's encoding or copy its own packet
 
 | Channel | How the server signals | Our defence | Status |
 |---|---|---|---|
-| [Order](side-channels/order.md) | answers open questions in a chosen order | write admitted replies in admission order | the chosen write order is gone. With slow checks, answer order still picks which request runs out of time; a deadline sized to the queue closes it |
+| [Order](side-channels/order.md) | answers open questions in a chosen order | write admitted replies in admission order | the chosen write order is gone. With slow checks, answer order still picks which request runs out of time; a deadline that fitted both checks left nothing to read, and a rule sizing the deadline to the queue is designed, not tested |
 | [Timing](side-channels/timing.md) | answers fast for a 0, slow for a 1 | fixed release times, with a short busy-wait | with no check running at a release, our registered decoders found no reliable trace; two tests on the stock system were inconclusive; no general bound |
 | [Load and check length](side-channels/timing.md#with-flashprove-an-idle-checker-and-a-busy-one) | keeps the checker busy at chosen moments, and picks how long a check runs by where it breaks the proof | none yet; a release step on its own processor core is being tested (protocol 12) | a check near a release delayed it enough for a client to read; a check's length follows where the proof is broken, at full size too |
 | [Failures](side-channels/failures.md) | makes chosen answers fail | an optional failure cap with forced cooldowns, or a halt | the cap bounds the rate, but a decoder that knows its rule still reads bits; a halt shows where it stopped |

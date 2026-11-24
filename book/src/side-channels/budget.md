@@ -13,7 +13,7 @@
 | Choosing among valid answers | not measured here | depends on arithmetic, sampling and other settings |
 | Application reply size and format | fixed by the endpoint | no direct choice of reply encoding |
 | Packets | fresh connections prevent direct header choice | captured in two runs, where every reply looked the same; indirect effects not analysed |
-| Order | admitted replies written in admission order | with slow checks, answer order picks which request fails; a deadline sized to the queue closes it, untested as a defence |
+| Order | admitted replies written in admission order | with slow checks, answer order picks which request fails; a deadline sized to the queue should close it, a design not yet tested as a defence |
 | Queue | no server choice in fixed-release state model with halt off | timing under load remains partly tested |
 | Timing | simple decoder stopped; a trained decoder read a trace without spin; with spin and no check at the release, nothing reliable detected | no bound on all timing attacks |
 | Load and check length | none yet; a release step on its own core under test (protocol 12) | a check near a release reached the client; a check's length follows where the proof is broken |
