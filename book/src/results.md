@@ -418,6 +418,7 @@ The reading was fixed in advance: with nothing detected under shared, the isolat
 - `observer/shift_bound.py`: the data allow a shift of up to 0.25 ms (shared) and 0.15 ms (isolated), at most 0.063 and 0.017 bit per answer under the Gaussian model.
 - Packets: in all four runs every captured reply was one 38-byte packet with TTL 64 and the same TCP window; the timing runs and the honest runs look the same at packet level. The isolated capture holds all 512 replies.
 - Deviations, declared before analysis: one capture per condition instead of one per run, and about 1.5 minutes of the honest shared run (16 of 256 replies) uncaptured after a capture was restarted under the same file name. `observer/pcap_trace.py --partial` reads the capture that starts mid-connection.
+- Capture-time decoder, a registered secondary that was missed when the runs were analysed and was run on 24 Nov from the captures: the held-out decoder on capture times (which leave out the observer program's own scheduling) found nothing. Timing shared: 0.48 / 0.48, p 0.58; timing isolated: 0.52 / 0.47, p 0.49; honest isolated: 0.54 / 0.48, p 0.66. The honest shared run couldn't be analysed as a block: 17 of its 256 replies have no capture time (16 uncaptured, and one whose request wasn't captured).
 - From outside, the run can't show that the kernel kept CPU 3 free of other tasks, only that the endpoint started with its placement, which it refuses to do otherwise.
 
 </details>
@@ -506,6 +507,7 @@ The reading was fixed in advance: inconclusive again means the question stays op
 - During the timing run the laptop's network bridge to the Pi went away for about 7 seconds. The three replies of round 238 arrived 10.8 s after they were sent instead of about 4 s; every answer was still ok and the run counted under the rule. The exploratory row drops that round from both runs.
 - The first honest run was cut off when the cable was unplugged. Afterwards the endpoint did not reconnect to the test server, most likely because its old connection was left half open with nothing to send; the Pi was restarted and the control ran about an hour after the timing run, on a fresh boot. All of this was recorded before any analysis.
 - Mutual information with 4 bins: p = 0.03 with all answers, 0.056 without the delayed round; the control was clean (p = 0.34 and 0.41).
+- Capture-time decoder (registered secondary): it couldn't run as registered, because the timing capture is incomplete (above). Noted on 24 Nov; when the run was analysed it went unmentioned.
 - Packets: every captured reply was one 38-byte packet with TTL 64 and the same TCP window, in the timing run and in the honest runs. The timing capture holds 1,143 of the run's 1,536 replies (the outage and a restart left gaps); the counted honest run was captured in full.
 
 </details>
