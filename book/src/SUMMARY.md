@@ -5,6 +5,7 @@
 # The outcome
 
 - [What the evidence covers](evidence-scope.md)
+- [The brief's two questions](brief.md)
 - [Limitations and open questions](limitations.md)
 
 # What still leaks

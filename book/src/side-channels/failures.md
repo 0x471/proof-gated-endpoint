@@ -83,6 +83,16 @@ Which to choose is a policy decision. A cap resumes successful service after a c
 
 The server doesn't need a broken proof to make a chosen request fail. With FlashProve's slower checks and a tight deadline, sending its valid answers in a chosen order makes a chosen request run out of time. The cap counts these failures like any other: it slowed the channel but didn't stop it. The mechanism, the measurements and the defences are in [Order](order.md#with-slower-checks-order-turned-into-failures).
 
+## Telling an attack from a fault
+
+The endpoint can't tell a deliberate failure from an honest one; it can only count them. A proposed next step, not built or tested here, is to audit when the count gets too high:
+
+1. Measure the honest failure rate in testing, and set a threshold above it.
+2. When the observed rate goes above the threshold, require the server to hand over some of the failed requests with their proofs, and recompute them on a trusted machine.
+3. For each threshold, compute how many bits the allowed failures could carry per day, and choose what is acceptable. The counted bound above does this for a cap.
+
+The audit only works if an honest result can be recomputed bit for bit, and with FlashProve that depends on how the server runs the model. FlashProve proves an integer copy of the model, and reports that none of the replies it tested from a standard floating-point vLLM server passed exact match; its own vLLM plug-in, which computes the integer model, passed every short reply it tried ([Measurements](../results.md#what-flashprove-reports-about-honest-failures)). So honest failures are rare only when the server runs the integer model itself. Otherwise most honest replies fail, and deliberate failures hide among them.
+
 ## How a logging device treats failures
 
 The FLI interlock prototype drops invalid packets silently, with no drop counters or status frames, so a dropped packet never leaves the node; an empty response slot is visible and charged instead ([security architecture](https://github.com/JamesPetrie/interlock/blob/a0481f8822afc4839d1603593c802da8b632823d/docs/security-architecture.md#3-timing-isolation-and-metadata-removal); [technical report](https://github.com/JamesPetrie/interlock/blob/a0481f8822afc4839d1603593c802da8b632823d/report/interlock-technical-report.md#74-what-a-challenged-slot-pays), §7.4). That suits a device that records and certifies traffic. The same lever appears in their paper's threat table on the other side of the protocol: a recomputation server that fails certificates selectively can encode one bit per challenge (Petrie, Muhlhauser and Drotos 2026, Appendix A). A gate that answers every admitted question has to send something, so this endpoint sends one uniform `unavailable` at the release time: the failure shows, its cause doesn't. Its timing didn't either until a review on 23 Nov found that a check that ran out of time left about a millisecond later than a rejected answer. The code path is fixed in software (K58) but not yet measured on the Pi.

@@ -70,6 +70,10 @@ Our deterministic models (EZKL's toy model, and FlashProve's small model under e
 
 The proofs were real and checked by the real verifier; the model, its size and the traffic were synthetic. Findings about the endpoint's own logic carry over: order turning into failures, a check's length following where the proof is broken (also measured on FlashProve's full-size proof, with the verifier alone), the failure cause in the release time, and the failure cap. The start-up rule is a design, not a finding. The sizes of the timing effects belong to this device and setup. [What the evidence covers](../evidence-scope.md) goes through each finding.
 
+## Could the server put the model's weights in place of a reply?
+
+No. The server has to send the reply's token ids to the endpoint in plain. The endpoint builds the statement itself, from the question it admitted and those ids, and runs the verifier. Under exact match, a `YES` means each reply token is the committed model's top choice after the tokens before it, so a reply must be exactly the model's own output for that question, with no free bytes to fill. Every reply is checked; none is skipped. Only the proven ids leave, and the proof itself never leaves the device. The hash involved is the commitment to the weights, published before any question, not a hash of the outputs. What remains is a small choice of tokens under looser policies or with sampling ([Choosing among valid answers](answer-choice.md)), and the other channels on these pages.
+
 ## What do timing and ordering attacks look like in practice?
 
 For timing, our server proves an answer and adds a wait for a 1-bit, but no extra wait for a 0-bit. "Faster" means omitting that delay, not making the proof calculation faster. For order, it holds several proved answers and sends them in a chosen permutation. See the worked [timing](timing.md#how-the-attack-works) and [order](order.md#how-the-attack-works) examples.

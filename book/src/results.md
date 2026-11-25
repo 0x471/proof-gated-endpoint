@@ -592,6 +592,10 @@ The cap limits the rate per reply, not the total. At a busy deployment's traffic
 
 The Pi 4's stock Raspberry Pi OS card, the endpoint's FlashProve backend with `--confine seccomp-only` (the stock kernel has no Landlock), and FlashProve's stored small proof replayed by the laptop server over a direct cable. The gate and the pilot are not registered results; they set the parameters of protocols 9-11, which are reported after them. Checked from the saved files on 24 Nov: every protocol 9-11 arm used the same endpoint binary (`fd63c803`), deadline 10 and 5 ms spin, and every reply in protocols 9 and 11 was ok. The manifests don't record boot ids, so "one boot" and "the same boot" rest on the run notes. Not comparable with the EZKL runs above: other proof system, other card state and another network path.
 
+### What FlashProve reports about honest failures
+
+Not measured here: our runs replayed one stored proof, which never fails honestly. FlashProve's own performance guide (`guide/performance.md`, at the pinned commit) reports that its integer model's top token differs from the 16-bit model's at 6.81 % of positions, and that of "96 stored replies each from stock vLLM at 16 bits and at FP8", none passed exact match (scored by a Python implementation of the integer model, not proved). Through vLLM with a plug-in designed to compute the integer model exactly, 48 of 48 short replies were proved and checked, at 0.58 to 1.46 seconds per token. So the honest failure rate under exact match depends on how the server runs the model.
+
 ### Does the endpoint work with a large-proof verifier?
 
 `cp_verify` alone on the Pi (19 Nov, `device/flashprove_contract.sh`): the stored proof passed 18 of 18 runs in 4.98-5.13 s (15 single-threaded as the endpoint runs it, 3 with four threads); one earlier run, 3 minutes after boot, took 8.81 s. Every one of 18 kinds of changed input was refused with the same reason as in the VM.
