@@ -1,64 +1,57 @@
 # Choosing among valid answers
 
-> **In short**
-> - A proof fixes the content only if it leaves the server no choice about the answer.
-> - When sampling allows several accepted outputs, the server may be able to encode a choice.
-> - Fixing that choice does not stop a model from hiding messages in its approved output.
-
 ## Why our test model has no such channel
 
-Our test models are deterministic: the same encoded input has one approved output. With FlashProve the endpoint pins the exact-match policy file, so each step's accepted token is the top one, never a tolerated alternative (`docs/FLASHPROVE_BINDING.md`). Under the proof and binding assumptions, the server cannot substitute a different output. This removes its choice of content, not information already present in the approved answer. All the measurements in this book describe that setting.
+Our test models are deterministic, so each encoded input has only one valid output. Under FlashProve, the endpoint pins the exact-match policy file, meaning each accepted token must be the model's top-scoring token rather than a tolerated alternative (`docs/FLASHPROVE_BINDING.md`). Under our proof and binding assumptions, the server cannot substitute another output. That removes the server's choice of output content (though not information already encoded in the approved model itself). All measurements in this book cover that deterministic setting.
 
 ## Why real language models are different
 
-A language model scores possible next tokens, the pieces of text that make up words. For illustration, after "The weather today is", it might favour "nice", then "sunny", then "lovely". Sampling uses randomness to choose from the distribution. Greedy decoding instead takes the highest-scoring token.
+A language model assigns probabilities to candidate next tokens. After "The weather today is", it might rank "nice", then "sunny", then "lovely". Sampling draws randomly from that distribution, while greedy decoding always takes the top token.
 
-A hacked server could choose the most likely token for a 0 and the second most likely for a 1. That simple code may change the distribution; more careful encodings can resemble ordinary sampling. A check that accepts both choices can leave room for this channel. A proof of exact sampling with fixed randomness would make a different claim.
+A compromised server could emit the most likely token for a `0` and the second most likely for a `1`. Simple schemes like that distort the distribution, while smarter encodings can look indistinguishable from normal sampling. Any verification check that accepts multiple outputs leaves room for this channel. Closing it requires proving exact sampling from fixed, server-independent randomness.
 
 ## Every source of freedom must be pinned
 
-To remove this channel, **the proof must fix the output** for the agreed input and settings. Possible sources of freedom need separate treatment:
+To close this channel, **the proof must fix the exact output** for the given input and settings. Every source of freedom needs to be handled separately:
 
-| Source of freedom | How it can be removed |
+| Source of freedom | How to remove it |
 |---|---|
-| Random token choice | use trusted randomness bound to the request, with fixed settings and controls on retries; or specify greedy decoding including ties |
-| Small numeric differences between runs on graphics processors (GPUs) | specify exact arithmetic; an integer model is one option, but changes the computation being approved |
-| Tolerance in the check | determine whether multiple distinguishable outputs can pass and be selected by the attacker; tolerance alone does not establish a usable channel |
-| Where the reply stops | the proof must cover the stopping rule |
-| Which valid proof is sent | discard proof bytes and hashes; randomised proofs can differ even for the same output |
+| Random token choice | Use trusted randomness bound to the request with fixed decoding settings and retry controls, or enforce greedy decoding with explicit tie-breaking |
+| Small GPU floating-point differences | Specify exact arithmetic (an integer-quantized model is one route, though it changes the computation being approved) |
+| Verification tolerances | Check whether multiple distinguishable outputs can pass and be chosen by an attacker (tolerance alone does not automatically create a usable channel) |
+| Where generation stops | Include the stopping rule inside the proof |
+| Which valid proof is sent | Discard proof bytes and hashes at the boundary, since randomised proofs can vary even for the same output |
 
 ## What exists today
 
-Zero-knowledge proofs of model computation, often called zkML, aim to check computation while hiding private data such as weights. The systems below make different claims about output choice. This table summarises their descriptions; apart from running FlashProve's exact-match check with its pinned verifier, we have not run or audited them.
+Zero-knowledge machine learning (zkML) systems make very different claims about output choice. The table below summarises each project's own documentation. Aside from running FlashProve's pinned verifier under exact match, we have not audited or run these systems.
 
 | System | Output rule described | Weight privacy claimed | Limit of that claim |
 |---|---|---|---|
-| [FlashProve][flashprove] | top token under exact match; a separate tolerance policy accepts alternatives | yes, with declared disclosures | only the checked token range; sampling is not covered, and reply-end checks remain external |
-| [DeepProve][deepprove] | computation through next-token argmax, meaning the highest score | yes | the README does not establish externally fixed sampling |
-| [zkLLM][zkllm] (Sun et al., 2024) | model computation; sampling is described, not specified as a proved draw from fixed randomness | yes | no demonstrated closure of sampling choice in this paper |
-| [Sable][sable] | greedy or sampled, fixed by the statement's inputs | no | the caller must fix those inputs, including the nonce and policy |
-| [VerInf][verinf] | bounds unexplained information in observed output | yes | bounds residual information rather than requiring one exact output |
+| [FlashProve][flashprove] | Top token under exact match (a separate tolerance policy accepts alternatives) | Yes, with declared disclosures | Covers only the checked token range, does not cover sampling, and leaves reply-end checks external |
+| [DeepProve][deepprove] | Computation through next-token argmax | Yes | README does not establish externally fixed sampling |
+| [zkLLM][zkllm] (Sun et al., 2024) | Model computation (sampling is described, not proved from fixed randomness) | Yes | Does not demonstrate closing sampling choice |
+| [Sable][sable] | Greedy or sampled, fixed by statement inputs | No | Caller must fix all inputs, including nonce and policy |
+| [VerInf][verinf] | Bounds unexplained information in observed output | Yes | Bounds residual information rather than enforcing one exact output |
 
-- [Rinberg et al. (2025)](https://arxiv.org/abs/2511.02620) require trusted randomness bound to the request, with no attacker control through seeds, settings or retries. [Token-DiFR](https://arxiv.org/abs/2511.20621) checks outputs against a same-seed reference despite numerical variation. It is a statistical check, not a cryptographic proof.
-- Sable derives its seed from a client nonce, the model commitment, prompts and settings. A nonce is a value supplied to distinguish requests. Fixing these inputs prevents later seed choice, but does not make an attacker-controlled client trustworthy. Its integer model differs from the floating-point model, its proofs are large, and accumulated proofs can reveal weights.
-- FlashProve's [limits][flashlimits] distinguish exact match from its weaker tolerance policy. They also separate protocol theorems from the implementation and require the caller to check coverage and reply endings. DeepProve's README describes next-token argmax; that alone is not evidence that every serving choice is fixed.
-- VerInf reports a bound per token, not per word, on information the approved computation does not explain. Its reported bound does not rule out a short secret over enough tokens, but is not a demonstrated rate for transmitting one. The README calls it an unaudited prototype and warns that deployment must account for repeated attempts to obtain favourable proof challenges.
+- [Rinberg et al. (2025)](https://arxiv.org/abs/2511.02620) require trusted randomness bound to the request with no attacker control over seeds, settings, or retries. [Token-DiFR](https://arxiv.org/abs/2511.20621) checks outputs against a same-seed reference despite numerical drift, which is a statistical check rather than a cryptographic proof.
+- Sable derives its seed from a client nonce, model commitment, prompt, and settings. Fixing those inputs removes later seed choice, though it does not make a colluding client trustworthy. Its integer model differs from floating-point serving, proofs are large, and accumulated proofs can leak weights.
+- FlashProve's [limits][flashlimits] separate exact match from its weaker tolerance policy, distinguish protocol theorems from implementation, and leave coverage and stopping-rule checks to the caller. DeepProve's README describes next-token argmax, which alone does not guarantee every serving choice is pinned.
+- VerInf reports a per-token bound on unexplained information rather than a per-word bound. Its README notes it is an unaudited prototype and warns that deployments must account for repeated attempts to get favourable proof challenges.
 
-These descriptions do not establish a deployed, weight-private service that fixes every sampling choice against our attacker. That is a limit of this comparison, not a claim that no such system exists.
+None of these descriptions establishes a deployed, weight-private system that closes every sampling choice against our threat model (though that is a limit of this survey, not proof that none exists).
 
-Petrie, Muhlhauser and Drotos (2026) require fixed intermediate computations when proving predicted output probabilities. Otherwise the prover could change those probabilities and understate unexplained information. Their phrase "zero prover freedom" concerns that calculation; it does not require every permitted output to be deterministic.
+Petrie, Muhlhauser, and Drotos (2026) require fixed intermediate computations when proving predicted output probabilities so a prover cannot distort probabilities to understate unexplained information. Their phrase "zero prover freedom" refers to that calculation rather than requiring every permitted output to be deterministic.
 
 ## A different problem: the model hides messages itself
 
-Sometimes the hidden message is not the server's choice but the model's own. [Karpov et al. (2025)](https://arxiv.org/abs/2505.03439) found rudimentary abilities in the models they tested, improving substantially with explicit guidance.
+Sometimes the hidden message comes from the model itself rather than the server's serving choices. [Karpov et al. (2025)](https://arxiv.org/abs/2505.03439) observed basic steganographic capabilities in tested models that improved sharply with explicit guidance.
 
-Here the hidden message is already part of an approved output. The proof can accept that content because it is consistent with the pinned computation. External randomness alone does not establish that the model's output contains no secret.
-
-A proof of output consistency does not establish which software actually ran, or that the approved model is harmless. Output monitoring, model testing and alignment address a separate problem. This is outside the endpoint's scope; see [Limitations](../limitations.md).
+In that case, the secret is already part of an approved output. Because the output matches the pinned computation, the proof verifies and the endpoint must release it. Catching a misaligned model hiding secrets in its own outputs requires model evaluation or output monitoring, which sits outside this endpoint's scope ([Limitations](../limitations.md)).
 
 ## Where this leaves our results
 
-Our timing, order and failure measurements assume the deterministic toy relation and correct binding. Applying them to a real model also requires fixing or bounding content choice. This prototype has not demonstrated that extension.
+Our timing, ordering, and failure results assume deterministic models and sound request binding. Extending them to real sampling LLMs also requires pinning or bounding output choice, which this prototype does not test.
 
 [flashprove]: https://github.com/anthropics/FlashProve/blob/9e2bdd8ff5bf9c62f18263d7dac189b0400b260c/README.md
 [flashlimits]: https://github.com/anthropics/FlashProve/blob/9e2bdd8ff5bf9c62f18263d7dac189b0400b260c/docs/limits.md

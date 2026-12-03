@@ -1,9 +1,5 @@
 # Endpoint service specification
 
-> **In short**
-> - This reference defines message formats, question handling, release rules, failures, limits and logs.
-> - Use it to check code against the intended behaviour.
-
-Start with [How the endpoint works](tour.md) for the plain explanation. Below, read connections and message formats first, then request lifecycle, failure handling, replay and logs. The [glossary](glossary.md) explains the terms.
+Start with [How the endpoint works](tour.md) for a plain-language overview. The specification below defines wire framing, request handling, release policies, failure limits, replay rules, and log formats. Terms are defined in the [Glossary](glossary.md).
 
 {{#include ../../docs/SERVICE_SPEC.md:2:}}

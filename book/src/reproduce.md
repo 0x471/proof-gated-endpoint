@@ -89,7 +89,7 @@ Observer failure, missing rows or uncopied logs cause a non-zero exit. Analyses 
 
 </details>
 
-## On the v1 image
+## On the hardened image
 
 There is no login. Build and flash the image; its endpoint starts at boot. Run `device/image_scenario.sh NAME N -- SERVER_ARGS` from the laptop.
 

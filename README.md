@@ -36,12 +36,11 @@ These rates cover two small models, an EZKL toy model and FlashProve's stored sm
 <details><summary>Built, measured and planned versions</summary>
 
 <!-- ANCHOR: status -->
-| Version | What it is | Status |
+| Component | What it is | Status |
 |---|---|---|
-| v0 | The checking software on the Pi's standard operating system | Done and measured |
-| v1 | Stricter software in Rust (fixed message format, release in arrival order or at a fixed time, a failure cap, a sandboxed checker, fixed-word logs, signed updates) on a stripped-down, read-only system with one open port | Done and measured on the Pi, including the locked-down image with no login (2 Nov). The v1.1 image (3 Nov: the endpoint confines itself, the root is checked with dm-verity, the kernel's speculative-execution protections are on, the kernel is trimmed further) booted on the Pi on 3 Nov (only port 8700 open, honest answers ok, a changed program on the card stops the boot) |
-| v1 with FlashProve | The v1 endpoint with a FlashProve backend (the pinned `cp_verify`, its stored small proof replayed) on the Pi's stock card, with seccomp-only confinement | Done and measured on the Pi, 19-21 Nov (protocols 9-11); not yet on the hardened image |
-| v2 | Secure boot, two physical ports, a counter against restoring an old update store, signed images | Planned |
+| Hardened endpoint (EZKL) | Static Rust endpoint (fixed message format, arrival-order or fixed-time release, failure cap, confined checker, fixed-word logs, signed updates) on a minimal read-only dm-verity Linux image with one open port (TCP 8700) and no login | Built and measured on the Pi |
+| FlashProve backend | Same Rust endpoint with FlashProve's pinned `cp_verify` (replaying its stored small-model proof) on stock Pi OS with seccomp confinement | Built and measured on the Pi (protocols 9-11); not yet on the hardened image |
+| Remaining gaps | Secure boot, two physical ports, hardware rollback counter for the update store, signed images | Future work |
 <!-- ANCHOR_END: status -->
 
 </details>
@@ -62,4 +61,4 @@ Tests download and check the pinned setup file if `prover/artifacts/kzg.srs` is 
 
 ## Scope
 
-We harden and measure the endpoint, request binding, updates and server-controlled signals, including packet sizes and headers. Secure boot is planned for v2, not built. Proof-system soundness, physical attacks and what ordinary correct outputs reveal are outside scope. Physical exclusions include power and electromagnetic channels.
+We harden and measure the endpoint, request binding, updates and server-controlled signals, including packet sizes and headers. Secure boot is future work, not built. Proof-system soundness, physical attacks and what ordinary correct outputs reveal are outside scope. Physical exclusions include power and electromagnetic channels.

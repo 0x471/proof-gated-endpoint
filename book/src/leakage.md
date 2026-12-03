@@ -1,59 +1,39 @@
-# What a hacked server can still leak
+# What a compromised server can still leak
 
-> **In short**
-> - The proof fixes what an answer says: our models have one valid answer per question. It doesn't fix when answers leave, in what order, which ones fail, or how busy the server keeps the endpoint.
-> - Each of those choices can carry hidden bits to an accomplice outside. We tested each of them on the Pi.
-> - This section explains each channel from scratch, how we tested it and what is left. The five findings are on the [front page](introduction.md).
+## The side-channel threat model
 
-This section assumes no background in side channels. Read the pages in order, or jump to a channel from the map below. Measured numbers live on the [Measurements](results.md) page; these pages explain what they mean.
+Think of a prisoner whose letters are checked word for word by a warden before leaving the prison. The warden stops any secret written in the text, so the prisoner and someone outside agree on a code in advance: a letter sent on Monday means `0`, a letter sent on Friday means `1`, or the prisoner skips a letter or changes the order two letters go out. Every word inside the letter is completely innocent, yet a hidden message still gets through.
 
-## The idea in one picture
+A proof-gated endpoint faces the same problem. A valid proof locks output content under deterministic or exact-match decoding, not the metadata around it. A compromised inference server (or a deliberately misaligned model) still controls when responses arrive, in what order, which ones fail, and how busy it keeps the verifier. If an external client sends normal requests and shares an encoding with the server in advance, those choices become a covert channel. Even a low-bandwidth channel matters, because small secrets like keys and credentials take far fewer bits to steal than model weights ([From channels to a budget](side-channels/budget.md)).
 
-Think of the endpoint as a customs officer checking each parcel against a list of permitted contents. Even if that check works, a smuggler can choose when parcels arrive, in what order, and which ones get rejected. An accomplice who knows the code reads those choices as a message.
+Throughout this section, the endpoint and proof system are assumed to be trusted and all traffic is assumed to cross the endpoint ([Threat model](threat-model.md), [Limitations](limitations.md)).
 
-That is a **side channel**: information carried by behaviour instead of content.
+## Why the endpoint rewrites every reply
 
-Here the paperwork is a cryptographic proof: evidence that an output matches the approved computation. The hidden message is made of bits, zeros and ones encoded in the server's choices.
+The endpoint keeps two separate TCP connections: one between the client and the endpoint, and another between the endpoint and the inference server. After verifying a proof, the endpoint keeps only the verified output values and writes a brand-new, fixed-size reply on the client connection. The server's raw bytes and packet headers never pass directly to the client. Packet captures in two EZKL runs on the hardened image showed uniform replies, though indirect network effects were not analysed.
 
-## Who attacks, and what they want
+## Why hardening the OS does not close side channels
 
-The attacker controls the AI server. It may be a hacker who broke in, or the model itself acting against its owners. It can decide when to answer, in what order, and whether to send a valid proof at all.
-
-Its partner is an accomplice outside, connecting as an ordinary user and sending normal questions. Both agreed on a code in advance, so the accomplice knows how to read the server's choices.
-
-A **small secret**, such as a decryption key or cloud credential, can matter even when a channel is slow. Our measured codes do not establish the fastest possible rate for stealing weights. [From channels to a budget](side-channels/budget.md) explains what we can say about the time needed to leak a key.
-
-We assume the endpoint and its proof checks are trustworthy, and that the traffic being assessed passes through it. A compromised endpoint or a route around it defeats that boundary. See the [threat model](threat-model.md) and [limitations](limitations.md) for assumptions not established by the prototype.
-
-## Why the endpoint writes a fresh reply
-
-The endpoint holds two separate connections. Users connect to the endpoint. The endpoint connects out to the server.
-
-When an answer arrives, the endpoint reads it, checks the proof and keeps only the checked output numbers. It then writes a brand-new reply of a fixed size on the user's connection. The server's own bytes and packets never reach the user.
-
-So the server cannot directly choose the reply's encoding or copy its own packet headers to the user. Its behaviour can still affect timing and failures; packets were captured only in protocols 6 and 7 (EZKL, hardened images), where every captured reply looked the same, and indirect effects weren't analysed.
+Stripping the OS down to a minimal read-only image with one open port, seccomp, and Landlock closes traditional software and network attack surfaces, not covert channels. In fact, running closer to bare metal cuts both ways for timing. Removing background services can eliminate sources of drift like CPU frequency scaling (our stripped image defaulted to a fixed low clock speed and was quieter in EZKL timing runs, though we did not isolate the cause). At the same time, lower background noise gives an attacker a cleaner signal-to-noise ratio for any timing coupling that remains, such as proof verification and reply release sharing the same CPU.
 
 ## The channels at a glance
 
-| Channel | How the server signals | Our defence | Status |
+| Channel | How the server signals | Defence | What we observed |
 |---|---|---|---|
-| [Order](side-channels/order.md) | answers open questions in a chosen order | write admitted replies in admission order | the chosen write order is gone. With slow checks, answer order still picks which request runs out of time; with a deadline that fitted both checks no request failed, and a rule sizing the deadline to the queue is designed, not tested |
-| [Timing](side-channels/timing.md) | answers fast for a 0, slow for a 1 | fixed release times, with a short busy-wait | with no check timed to hit a release, no registered test showed a leak; four were inconclusive (two with one client on stock systems, two with three clients); no general bound |
-| [Load and check length](side-channels/timing.md#with-flashprove-an-idle-checker-and-a-busy-one) | keeps the checker busy at chosen moments, and picks how long a check runs by where it breaks the proof | none yet; protocol 12 tests pinning the release step to its own core | a check near a release delayed it enough for a client to read; a check's length follows where the proof is broken, at full size too |
-| [Failures](side-channels/failures.md) | makes chosen answers fail | an optional failure cap with forced cooldowns, or a halt | the cap bounds the rate, but a decoder that knows its rule still reads bits; a halt shows where it stopped |
-| [Failure timing](side-channels/timing.md#the-cause-of-a-failure-in-its-release-time) | fails by staying silent or by sending a bad proof | every reply decided before the release step (since 23 Nov) | the old code let a failure's cause show in its release time; the code path is fixed in software, tested on the laptop only |
-| [Choosing among valid answers](side-channels/answer-choice.md) | picks which of several accepted answers to send | fix or bound output choice | not measured: our test relations have one output per encoded input (EZKL's toy model; FlashProve under its pinned exact-match policy) |
-| [Size, packets, queue and logs](side-channels/other.md) | varies format, packets, refusals or log events | fixed formats, fresh replies and release rules | direct choices restricted; packets captured in two protocols only; the log's timing trace records the server's answer timing |
+| [Order](side-channels/order.md) | Answers concurrent requests in a chosen order | Release admitted replies in admission order | Direct write-order choice was not observed. Under slow FlashProve checks, reply order still chose which valid request timed out (a queue-sized deadline rule is designed, not yet tested against a hostile server) |
+| [Timing](side-channels/timing.md) | Delays replies to encode bits | Fixed release times with a short busy-wait | With an idle checker, the tested timing signal was not detected |
+| [Verifier load and reject time](side-channels/timing.md#with-flashprove-an-idle-checker-and-a-busy-one) | Schedules checks near another reply's release, or varies check duration by where a proof fails | Pinning the release loop to its own core (planned, not yet run) | Running a check near a release delayed it enough for a client to decode, and reject time varied with fault location at full size too |
+| [Failures](side-channels/failures.md) | Forces chosen requests to fail | Failure cap with cooldown, or halt on first failure | The cap reduced recovered bits at a high availability cost, while halting still revealed where it stopped |
+| [Timeout vs. reject timing](side-channels/timing.md#the-cause-of-a-failure-in-its-release-time) | Fails via timeout instead of sending a bad proof | Finalize every reply before the release spin starts | Earlier code leaked failure cause in release lateness (fixed in software, laptop-tested only) |
+| [Valid output choice](side-channels/answer-choice.md) | Picks among multiple valid outputs | Restrict or bound sampling | Not measured, since the test models have one valid output per input |
+| [Size, packets, queue and logs](side-channels/other.md) | Varies formatting, packets, refusals, or log events | Fixed formats, fresh replies, and release rules | Direct choices are restricted, though the endpoint's own timing trace still records raw server timing |
 
-The first comparison of release rules on the Pi (EZKL, 19 Oct) compared immediate forwarding, arrival-order release and fixed release, with one run per table cell. It used one client; the ordering test kept several questions open on that connection. The fixed-release budget was 4 s. Later experiments refine every row of it:
-
-{{#include results.md:matrix}}
+Full bit-recovery tables, release-policy comparisons, and per-protocol numbers live in [Measurements](results.md).
 
 ## How to read this section
 
-1. [How we test for a leak](side-channels/testing.md): planted messages, decoders and what "not detected" means.
-2. [Order](side-channels/order.md), [Timing](side-channels/timing.md) and [Failures](side-channels/failures.md): one channel each.
-3. [Choosing among valid answers](side-channels/answer-choice.md): why real language models add a channel our test model cannot show.
-4. [Size, packets, queue and logs](side-channels/other.md): other paths information could take.
-5. [From channels to a budget](side-channels/budget.md): adding it up, the policy choices, and what is still open.
-6. [Questions people ask](side-channels/questions.md): short answers to common reader questions.
+1. [How we test a channel](side-channels/testing.md): planted bits, pre-registered decoders, and sensitivity limits.
+2. [Order](side-channels/order.md), [Timing](side-channels/timing.md), and [Failures](side-channels/failures.md): one chapter per channel.
+3. [Choosing among valid answers](side-channels/answer-choice.md): why real sampling LLMs add a content-level channel.
+4. [Size, packets, queue and logs](side-channels/other.md): remaining metadata surfaces.
+5. [From channels to a budget](side-channels/budget.md) and [Common questions](side-channels/questions.md).

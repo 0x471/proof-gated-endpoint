@@ -15,14 +15,7 @@
 | Failure cause in the release time | Not applicable | Visible in the endpoint's own trace, found 23 Nov in earlier logs (no decoder run): a reply whose check ran out of time left about 0.5-2 ms after its release time, a rejected or accepted one about 0.1 ms, though every failure reads `unavailable`. Fixed in software, not yet on the Pi | 5 ms less checking time |
 <!-- ANCHOR_END: findings -->
 
-> **In short**
-> - Arrival order stopped the ordering code tried. Fixed release reduced timing signals; failures still leaked.
-> - With spin, the timing test was inconclusive twice on the stock system and detected nothing once on the stripped image.
-> - Failure caps reduced leakage at a large availability cost. Random sleeps kept leaking in a model.
-> - With FlashProve's slower checks (19-21 Nov), a timing code through fixed release wasn't detected. But answer order chose which request failed, with valid proofs only, and a check near a release delayed it enough for a client to read.
-> - The laptop that played server and client wasn't idle during the FlashProve protocols (9-11), against their registration; protocol 12 repeats the load test with it idle.
-
-Unless stated otherwise, runs used one Raspberry Pi 4 with 2 GB and 64-bit Raspberry Pi OS Lite. An Apple M4 Pro laptop ran the Python EZKL prover and outside observer over direct Ethernet. Dates are 2026.
+Unless stated otherwise, runs used one Raspberry Pi 4 with 2 GB and 64-bit Raspberry Pi OS Lite. An Apple M4 Pro laptop ran the Python EZKL prover and outside observer over direct Ethernet. Dates are 2026. Note that the laptop running server and client was not idle during the FlashProve runs (protocols 9-11), against their registration, so protocol 12 is registered to repeat the load test with an idle laptop.
 
 FlashProve rows use the stock card and FlashProve's stored proof ([FlashProve on the Pi](#flashprove-on-the-pi-19-21-nov)). Their last two leaks appear only with the defences on, so they have no basic-endpoint entry.
 
@@ -128,24 +121,24 @@ We scanned each version and recorded its services. The development image had no 
 <details><summary>Network scans and image conditions, by version</summary>
 
 <!-- ANCHOR: attack-surface -->
-| Version | Seen from outside | Notes |
+| Image / configuration | Seen from outside | Notes |
 |---|---|---|
-| v1.1, 3 Nov night (`b037c669...`, then the freeze candidate `c22954ee...` with pinned file-system ids; both booted on the Pi 3 Nov) | TCP 8700 only: 1 open, 0 refused, 65,534 dropped (both) | The endpoint started, so on the device the dm-verity root mounted, every kernel setting read back, the firewall loaded and the endpoint confined itself. 16/16 honest answers ok on each, within 4000.7-4001.4 ms of being sent; a flooding server was dropped (4/4 `unavailable`, each released at its 4 s time). Kernel options, CPU mitigations and the radio switch-off: checked in the build and in QEMU, not observable on the device |
-| v0 (stock OS, 16 Oct) | TCP 22 (ssh) and 8700 (the endpoint); UDP 5353 (mDNS) | 633 packages, 13 running services |
-| v0 (stock OS, 29 Oct, endpoint not running) | TCP 22 only (`nmap -p-`); 691 TCP ports showed as filtered, most likely an artefact of the scan (on the v1 image the same pattern re-probed one by one came back closed); UDP not scanned. On the device: UDP 5353 (mDNS) and two unattributed UDP ports | 633 packages, 13 running services, 66 kernel modules (Wi-Fi and Bluetooth drivers loaded); per-port software in `docs/ATTACK_SURFACE.md` |
-| v1 hardened image (2 Nov, `aa289680...`, booted on the Pi 2 Nov) | TCP 8700 only: 1 open, 0 refused, 65,534 dropped (connect scan of every port from the laptop) | The endpoint started, so both start-up checks passed on the device: firewall rules loaded, module loading switched off. 16/16 honest answers ok, each 4000.8-4002.0 ms after it was sent. Locked-down kernel and no login: checked in the build (`image/build.sh`), not observed on the device (no screen attached, no login by design) |
-| v1 image with the update store and firewall (30 Oct, booted on the Pi) | TCP 8700 only; all 65,534 other TCP ports dropped (no reply at all, where the image without the firewall refused them); ping dropped | Model and release policy from the signed update store on a writable data partition; nftables rules built into the kernel; the endpoint won't start without the rules |
-| v1 image with the Rust endpoint (30 Oct, booted on the Pi) | TCP 8700 only (connect scan of all 65,535 ports from the laptop; every other port refused) | One static endpoint binary as user `pge`, fixed release 4 s, read-only root, no Python, no SSH; UDP not scanned |
-| v1 development image (16 Oct, `sdcard.img` 159 MB) | 0 of 65,535 TCP ports open; top 100 UDP ports closed; no IPv6 | No endpoint was running on this image yet, so this shows a quiet base system, not a working hardened endpoint |
+| Hardened image with dm-verity, 3 Nov night (`b037c669...`, then the freeze candidate `c22954ee...` with pinned file-system ids; both booted on the Pi 3 Nov) | TCP 8700 only: 1 open, 0 refused, 65,534 dropped (both) | The endpoint started, so on the device the dm-verity root mounted, every kernel setting read back, the firewall loaded and the endpoint confined itself. 16/16 honest answers ok on each, within 4000.7-4001.4 ms of being sent; a flooding server was dropped (4/4 `unavailable`, each released at its 4 s time). Kernel options, CPU mitigations and the radio switch-off: checked in the build and in QEMU, not observable on the device |
+| Stock OS baseline (16 Oct) | TCP 22 (ssh) and 8700 (the endpoint); UDP 5353 (mDNS) | 633 packages, 13 running services |
+| Stock OS baseline (29 Oct, endpoint not running) | TCP 22 only (`nmap -p-`); 691 TCP ports showed as filtered, most likely an artefact of the scan (on the hardened image the same pattern re-probed one by one came back closed); UDP not scanned. On the device: UDP 5353 (mDNS) and two unattributed UDP ports | 633 packages, 13 running services, 66 kernel modules (Wi-Fi and Bluetooth drivers loaded); per-port software in `docs/ATTACK_SURFACE.md` |
+| Hardened image without login (2 Nov, `aa289680...`, booted on the Pi 2 Nov) | TCP 8700 only: 1 open, 0 refused, 65,534 dropped (connect scan of every port from the laptop) | The endpoint started, so both start-up checks passed on the device: firewall rules loaded, module loading switched off. 16/16 honest answers ok, each 4000.8-4002.0 ms after it was sent. Locked-down kernel and no login: checked in the build (`image/build.sh`), not observed on the device (no screen attached, no login by design) |
+| Minimal image with update store and firewall (30 Oct, booted on the Pi) | TCP 8700 only; all 65,534 other TCP ports dropped (no reply at all, where the image without the firewall refused them); ping dropped | Model and release policy from the signed update store on a writable data partition; nftables rules built into the kernel; the endpoint won't start without the rules |
+| Minimal image with Rust endpoint (30 Oct, booted on the Pi) | TCP 8700 only (connect scan of all 65,535 ports from the laptop; every other port refused) | One static endpoint binary as user `pge`, fixed release 4 s, read-only root, no Python, no SSH; UDP not scanned |
+| Early minimal base image (16 Oct, `sdcard.img` 159 MB) | 0 of 65,535 TCP ports open; top 100 UDP ports closed; no IPv6 | No endpoint was running on this image yet, so this shows a quiet base system, not a working hardened endpoint |
 <!-- ANCHOR_END: attack-surface -->
 
 </details>
 
 ### Can another machine reproduce the image?
 
-The first hardened build matched user space apart from build metadata. v1.1 then made the kernel reproducible too, excluding signing-key-dependent files. That 2 Nov v1.1 build never booted on the Pi. The 3 Nov night freeze candidate did, and rebuilt from scratch it gives the same image byte for byte on the laptop VM, once the file-system ids that `mkfs` picks at random are pinned (otherwise the root hash differs). It has not yet been compared with CI.
+The first hardened build matched user space apart from build metadata. The 2 Nov dm-verity build then made the kernel reproducible too, excluding signing-key-dependent files; that 2 Nov build never booted on the Pi. The 3 Nov night freeze candidate did, and rebuilt from scratch it gives the same image byte for byte on the laptop VM, once the file-system ids that `mkfs` picks at random are pinned (otherwise the root hash differs). It has not yet been compared with CI.
 
-<details><summary>Two independent builds, then the reproducible v1.1 build, 2 Nov</summary>
+<details><summary>Two independent builds, then the reproducible dm-verity build, 2 Nov</summary>
 
 The hardened image used identical `image/` files and the same CI endpoint binary. One build ran in the laptop's Linux VM; another ran on a clean GitHub runner through `.github/workflows/image.yml`. The runner signed its update with a throwaway key. `image/manifest.sh` compared every file.
 
@@ -160,7 +153,7 @@ The other 12 differences were build metadata:
 
 This checked user space file by file. Comparing kernels byte for byte required fixed build time and path, plus handling the generated signing key.
 
-v1.1 enables Buildroot's reproducible mode and uses the same build directory everywhere. The kernel has no module-signing key, so embeds no certificate; lockdown then prevents any module loading.
+The reproducible build enables Buildroot's reproducible mode and uses the same build directory everywhere. The kernel has no module-signing key, so embeds no certificate; lockdown then prevents any module loading.
 
 Two GitHub ARM-runner builds used the same commit and CI endpoint binary. 791 of 796 files matched, including the kernel. The other 5 depended on the throwaway key.
 
@@ -207,7 +200,7 @@ With three clients, the 4 s budget left about a second. Leakage under other budg
 
 </details>
 
-### Did the v1 images work on the Pi?
+### Did the hardened images work on the Pi?
 
 <details><summary>30 Oct smoke checks</summary>
 
@@ -246,7 +239,7 @@ This stops edits to the root file system. It doesn't stop someone who rewrites t
 
 ### Did the stripped image remove the timing trace?
 
-The registered 512-answer test detected nothing with this decoder on the v1 image. That does not show the image removed the trace: each system had one run on different days. A better decoder could still find a signal.
+The registered 512-answer test detected nothing with this decoder on the stripped image. That does not show the image removed the trace: each system had one run on different days. A better decoder could still find a signal.
 
 <details><summary>30 Oct repeat and the unexplained late controls</summary>
 
@@ -262,10 +255,10 @@ Signal replies arrived 0.8-2.3 ms after release time. The same test was inconclu
 
 | Date | Software | Result |
 |---|---|---|
-| 16 Oct | v0 (JSON, immediate release) | about 0.9-1.05 s per answer (mostly proving on the laptop); `y` matches the float model within quantisation |
-| 19 Oct | v1 (binary, arrival order, limits, fixed-word logs) | 5/5 ok, 0.79-0.89 s per answer |
+| 16 Oct | Baseline (JSON, immediate release) | about 0.9-1.05 s per answer (mostly proving on the laptop); `y` matches the float model within quantisation |
+| 19 Oct | Hardened wire (binary, arrival order, limits, fixed-word logs) | 5/5 ok, 0.79-0.89 s per answer |
 
-The v0 output `y` matched the float model within quantisation. Against v1 on 19 Oct:
+The baseline output `y` matched the float model within quantisation. Against the hardened wire protocol on 19 Oct:
 
 | Server behaviour | What the endpoint did |
 |---|---|
@@ -274,7 +267,7 @@ The v0 output `y` matched the float model within quantisation. Against v1 on 19 
 | Answers twice | one answer to the client; the duplicate is dropped and counted |
 | Sends garbage or an oversized frame | server link dropped; the pending request fails, the next gets `unavailable` in under 1 ms |
 
-The first timing test, on 16 Oct v0, delayed answers by 1 s for a one bit. The observer recovered 16 of 16 bits at 0.69 bit/s. Honest answers varied by 81 ms.
+The first timing test, on 16 Oct (immediate release), delayed answers by 1 s for a one bit. The observer recovered 16 of 16 bits at 0.69 bit/s. Honest answers varied by 81 ms.
 
 ## Release policies on the Pi
 
@@ -283,7 +276,7 @@ The first timing test, on 16 Oct v0, delayed answers by 1 s for a one bit. The o
 The core experiment ran on 19 Oct: one run per cell, 16 planted bits per channel, a 4 s budget for every policy. `device/pi_matrix.sh` ran it; `observer/analyze_matrix.py` summarised it.
 
 <!-- ANCHOR: matrix -->
-| Channel the server uses | immediate (v0) | arrival (v1) | fixed |
+| Channel the server uses | immediate | arrival | fixed |
 |---|---|---|---|
 | Timing: delay an answer by 1 s for a 1 | 16/16 recovered | 16/16 recovered | not recovered (12/16 wrong: the trace below with its sign reversed, two-sided binomial p 0.08); answer times spread over 2.0 ms |
 | Ordering: answer 3 concurrent requests in a chosen order | 16/16 recovered | decoded bits constant | decoded bits constant |
@@ -296,7 +289,7 @@ The core experiment ran on 19 Oct: one run per cell, 16 planted bits per channel
 - Timing: fixed release stopped this decoder, but the code left a smaller trace that a trained decoder read (below). Each answer waited the budget, about 5 times the honest median in this sequential run.
 - Failure position: every policy leaked the message.
 
-A separate localhost v0 run recovered floor(log2 k!) bits per batch of k concurrent questions without errors. It recovered 16/16, 32/32 and 64/64 bits for k = 2, 3, 4.
+A separate localhost immediate-release run recovered floor(log2 k!) bits per batch of k concurrent questions without errors. It recovered 16/16, 32/32 and 64/64 bits for k = 2, 3, 4.
 
 <!-- ANCHOR: failure-leak -->
 Only 4 of 64 answers failed: one chosen position per block of 16. All 16 bits got through, or 0.25 bit per request with this encoder.
@@ -340,7 +333,7 @@ Without spin, one-bit answers left 0.66 ms earlier than zero-bit answers: 128 an
 <!-- ANCHOR: spin-verdict -->
 With a 5 ms spin, no mean shift was detected. A pre-registered 512-answer test was inconclusive: its better half decoded 143 of 256 correctly, about 56 %, p = 0.041. The rule requires p < 0.01 for a leak and p > 0.05 for "not detected".
 
-This decoder finds little, but the trace is not shown to be gone. A cleverer decoder might find more. On the stripped v1 image, the same test found nothing on 30 Oct: p = 0.50, one run. The residue may depend on the surrounding system; this has not been isolated.
+This decoder finds little, but the trace is not shown to be gone. A cleverer decoder might find more. On the stripped image, the same test found nothing on 30 Oct: p = 0.50, one run. The residue may depend on the surrounding system; this has not been isolated.
 <!-- ANCHOR_END: spin-verdict -->
 
 <details><summary>Earlier decoder results and why the spin test was repeated</summary>

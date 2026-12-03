@@ -46,6 +46,5 @@
 
 ## Versions
 
-- v0: Python endpoint on the standard Pi system.
-- v1: Rust endpoint on a stripped, read-only system, with stricter release rules, failure cap, sandboxed checker and signed updates.
-- v2, planned: secure boot, two physical ports, a counter against restoring old update stores and signed images.
+- **Hardened image:** Minimal read-only dm-verity Linux image running the static Rust endpoint with one open TCP port, no login, confined checker, and signed updates.
+- **Stock-OS baseline:** Standard Raspberry Pi OS Lite running either the Python reference endpoint or the FlashProve backend with seccomp confinement.

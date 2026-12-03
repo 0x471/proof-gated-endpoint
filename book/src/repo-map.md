@@ -36,7 +36,7 @@ Side experiments that are no longer used (a Rust EZKL checker and an S-two check
 
 | Path in `pge/` | Purpose |
 |---|---|
-| `service.py` | One model, at most one reply per question; arrival default, immediate v0 or fixed release; proven output/fixed errors and fixed-word logs. |
+| `service.py` | One model, at most one reply per question; arrival default, immediate or fixed release; proven output/fixed errors and fixed-word logs. |
 | `protocol.py` | Strict fixed-size binary messages for the model. |
 | `tokens.py` | FlashProve token messages, as `endpoint/wire`, for the server, observer and relay. |
 | `binding.py` | Encode inputs as EZKL does, validate output values, decode proven outputs. |
