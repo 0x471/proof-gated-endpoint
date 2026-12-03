@@ -862,6 +862,7 @@ pub fn confine(exe: &std::path::Path) -> io::Result<()> {
             libc::SYS_setpgid,
             libc::SYS_execve,
             libc::SYS_wait4,
+            libc::SYS_waitid,
             libc::SYS_kill,
             libc::SYS_set_tid_address,
             libc::SYS_prlimit64,
