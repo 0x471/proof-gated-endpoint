@@ -1,0 +1,9 @@
+flowchart LR
+    U["User / Client"]
+    E["Endpoint<br/>(Raspberry Pi 4)<br/>verifies ZK proof"]
+    S["AI Server<br/>(may be compromised)"]
+
+    U -->|"request"| E
+    E -->|"request"| S
+    S -->|"output + proof"| E
+    E -->|"verified output<br/>or &quot;unavailable&quot;"| U
